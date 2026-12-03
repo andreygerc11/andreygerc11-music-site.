@@ -57,6 +57,16 @@ summary{cursor:pointer;font-weight:700}
 details p{color:#c4ccd9;margin:10px 0 0}
 .note{color:#8a95a8;font-size:.85rem;text-align:center;margin-top:8px}
 footer{margin-top:60px;padding:30px 0;border-top:1px solid rgba(255,255,255,.08);text-align:center;color:#8a95a8;font-size:.9rem}
+.cta{display:inline-flex;align-items:center;gap:12px;margin-top:26px;padding:18px 34px;border-radius:40px;font-size:1.15rem;font-weight:900;color:#04110c;text-decoration:none;background:linear-gradient(90deg,#20c997,#00d4ff);box-shadow:0 14px 40px -12px #20c997}
+.cta:hover{filter:brightness(1.1)}
+.done{margin-top:10px;padding:26px;border-radius:24px;background:linear-gradient(160deg,#13213a,#0b1220);border:2px solid rgba(32,201,151,.5)}
+.done label{display:block;font-weight:700;margin:14px 0 6px}
+.done input[type=email],.done input[type=text]{width:100%;padding:14px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#070a12;color:#fff;font-size:1rem}
+.chk{display:flex;gap:18px;flex-wrap:wrap}.chk label{display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0}
+.chk input{width:22px;height:22px;accent-color:#20c997}
+.send{margin-top:20px;width:100%;padding:17px;border:0;border-radius:16px;font-size:1.1rem;font-weight:900;color:#04110c;background:linear-gradient(90deg,#20c997,#00d4ff);cursor:pointer}
+.send:disabled{opacity:.6;cursor:wait}
+#msg{margin-top:14px;font-weight:700;text-align:center}
 </style>
 </head>
 <body>
@@ -70,6 +80,8 @@ footer{margin-top:60px;padding:30px 0;border-top:1px solid rgba(255,255,255,.08)
 <h1>Наші застосунки в <span class="grad">Google Play</span><br>Станьте тестувальником</h1>
 <p>Радар і Антиглушилка вже в Плей Маркеті — поки що в закритому тестуванні. Приєднатися може будь-хто з телефоном на Андроїді. Це безкоштовно й займає 5 хвилин. Нижче — покрокова інструкція зі знімками екрана для тих, хто робить це вперше.</p>
 <div class="why"><i class="fas fa-circle-info"></i> <b>Навіщо це потрібно?</b> Гугл відкриває новий застосунок для всіх лише тоді, коли щонайменше 12 людей потестують його 14 днів поспіль. Ви першими отримуєте застосунок, а ми — ваші відгуки й вихід у відкритий Плей Маркет. Дякуємо!</div>
+<a class="cta" href="https://groups.google.com/g/hertz-testers" target="_blank" rel="noopener"><i class="fas fa-user-plus"></i> Приєднатися до тестування</a>
+<p class="note">Кнопка відкриє групу тестувальників (крок 1 інструкції нижче). Після всіх кроків натисніть «Я приєднався» внизу сторінки.</p>
 </section>
 
 <h2>Застосунки</h2>
@@ -135,6 +147,19 @@ footer{margin-top:60px;padding:30px 0;border-top:1px solid rgba(255,255,255,.08)
 </div>
 <p class="note">Знімки 1–2 — справжні сторінки Гугл. Знімки 3–7 спрощено показують розташування кнопок; на вашому телефоні вигляд може трохи відрізнятися.</p>
 
+<h2 id="joined">Приєдналися? Повідомте нам</h2>
+<form class="done" id="tf">
+<p style="margin:0;color:#c4ccd9">Після вступу в групу й натискання «Become a tester» надішліть нам повідомлення — ми перевіримо й надамо дозвіл на встановлення застосунку.</p>
+<label for="te">Ваша пошта Гугл (та, якою вступали в групу) *</label>
+<input type="email" id="te" required placeholder="наприклад: ivan@gmail.com" autocomplete="email">
+<label for="tn">Ваше ім'я (не обов'язково)</label>
+<input type="text" id="tn" maxlength="60" autocomplete="given-name">
+<label>Які застосунки тестуєте *</label>
+<div class="chk"><label><input type="checkbox" name="app" value="radar" checked> Радар</label><label><input type="checkbox" name="app" value="antijam" checked> Антиглушилка</label></div>
+<button class="send" id="tb" type="submit"><i class="fas fa-paper-plane"></i> Я приєднався до тестування</button>
+<div id="msg"></div>
+</form>
+
 <h2>Три прохання до тестувальника</h2>
 <div class="rules">
 <div class="rule"><i class="fas fa-calendar-check"></i><b>Не видаляйте 14 днів</b><span>Інакше Гугл не зарахує тестування, і відлік почнеться спочатку.</span></div>
@@ -151,5 +176,18 @@ footer{margin-top:60px;padding:30px 0;border-top:1px solid rgba(255,255,255,.08)
 </main>
 
 <footer>© Hertz Electronics · <a href="apps.html">Усі застосунки</a> · <a href="index.html">Головна</a></footer>
+<script>
+document.getElementById('tf').addEventListener('submit',async function(e){
+e.preventDefault();var m=document.getElementById('msg'),bt=document.getElementById('tb');
+var apps=[].slice.call(document.querySelectorAll('input[name=app]:checked')).map(function(x){return x.value});
+if(!apps.length){m.style.color='#fca5a5';m.textContent='Оберіть хоча б один застосунок.';return}
+bt.disabled=true;m.style.color='#c4ccd9';m.textContent='Надсилаємо… (перший раз може тривати до хвилини)';
+try{var r=await fetch('https://andreygerc11-music-site.onrender.com/api/tester-joined',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('te').value,name:document.getElementById('tn').value,apps:apps})});
+var d=await r.json().catch(function(){return{}});
+if(r.ok&&d.success){m.style.color='#5eead4';m.textContent='✅ Дякуємо! Повідомлення надіслано. Ми надамо дозвіл найближчим часом — після цього встановлюйте застосунок з Плей Маркету.';this.reset();}
+else{m.style.color='#fca5a5';m.textContent=d.error||'Не вдалося надіслати. Спробуйте пізніше.'}}
+catch(x){m.style.color='#fca5a5';m.textContent='Немає зв'язку. Спробуйте ще раз.'}
+bt.disabled=false;});
+</script>
 </body>
 </html>
