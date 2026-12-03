@@ -550,26 +550,6 @@ app.post('/api/contact', async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-const testerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false, message: { error: "Забагато запитів. Спробуйте пізніше." } });
-app.post('/api/tester-joined', testerLimiter, async (req, res) => {
-    try {
-        const b = req.body || {};
-        const clean = s => String(s || '').slice(0, 200).replace(/</g, '&lt;').replace(/>/g, '&gt;').trim();
-        const email = clean(b.email).toLowerCase(), name = clean(b.name);
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Вкажіть правильну пошту Гугл." });
-        const map = { radar: 'Радар', antijam: 'Антиглушилка' };
-        const apps = (Array.isArray(b.apps) ? b.apps : []).filter(x => map[x]).map(x => map[x]);
-        if (!apps.length) return res.status(400).json({ error: "Оберіть хоча б один застосунок." });
-        await sendTelegramMessage(`🧪 <b>Новий тестувальник Google Play</b>
-Я приєднався до тестування, надайте дозвіл на встановлення додатку.
-
-<b>Пошта:</b> ${email}${name ? `
-<b>Ім'я:</b> ${name}` : ''}
-<b>Застосунки:</b> ${apps.join(', ')}`);
-        res.json({ success: true });
-    } catch (err) { res.status(500).json({ error: "Не вдалося надіслати. Спробуйте пізніше." }); }
-});
-
 // ==========================================
 // 2. СИНХРОНІЗАЦІЯ БАЗИ КОРИСТУВАЧІВ (GITHUB)
 // ==========================================

@@ -182,9 +182,9 @@ e.preventDefault();var m=document.getElementById('msg'),bt=document.getElementBy
 var apps=[].slice.call(document.querySelectorAll('input[name=app]:checked')).map(function(x){return x.value});
 if(!apps.length){m.style.color='#fca5a5';m.textContent='Оберіть хоча б один застосунок.';return}
 bt.disabled=true;m.style.color='#c4ccd9';m.textContent='Надсилаємо… (перший раз може тривати до хвилини)';
-try{var r=await fetch('https://andreygerc11-music-site.onrender.com/api/tester-joined',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('te').value,name:document.getElementById('tn').value,apps:apps})});
+try{var r=await fetch('https://family-radar-server.onrender.com/api/v1/tester',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('te').value,name:document.getElementById('tn').value,apps:apps})});
 var d=await r.json().catch(function(){return{}});
-if(r.ok&&d.success){m.style.color='#5eead4';m.textContent='✅ Дякуємо! Повідомлення надіслано. Ми надамо дозвіл найближчим часом — після цього встановлюйте застосунок з Плей Маркету.';this.reset();}
+if(r.ok&&d.ok){m.style.color='#5eead4';m.textContent='✅ Дякуємо! Повідомлення надіслано. Ми надамо дозвіл найближчим часом — після цього встановлюйте застосунок з Плей Маркету.';this.reset();}
 else{m.style.color='#fca5a5';m.textContent=d.error||'Не вдалося надіслати. Спробуйте пізніше.'}}
 catch(x){m.style.color='#fca5a5';m.textContent='Немає зв’язку. Спробуйте ще раз.'}
 bt.disabled=false;});
