@@ -186,7 +186,7 @@ try{var r=await fetch('https://andreygerc11-music-site.onrender.com/api/tester-j
 var d=await r.json().catch(function(){return{}});
 if(r.ok&&d.success){m.style.color='#5eead4';m.textContent='✅ Дякуємо! Повідомлення надіслано. Ми надамо дозвіл найближчим часом — після цього встановлюйте застосунок з Плей Маркету.';this.reset();}
 else{m.style.color='#fca5a5';m.textContent=d.error||'Не вдалося надіслати. Спробуйте пізніше.'}}
-catch(x){m.style.color='#fca5a5';m.textContent='Немає зв'язку. Спробуйте ще раз.'}
+catch(x){m.style.color='#fca5a5';m.textContent='Немає зв’язку. Спробуйте ще раз.'}
 bt.disabled=false;});
 </script>
 </body>
