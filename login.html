@@ -190,18 +190,16 @@
             const idVal = document.getElementById('email').value.trim();
             const passVal = document.getElementById('password').value;
             if (data.success && data.role === 'admin') {
-                // Адміністратор сайту → редактор сайту (жива панель на головній).
-                // Даємо доступ і до кабінету лікаря (адмін може все).
                 sessionStorage.setItem('nadiya_admin_creds', JSON.stringify({ login: idVal, password: passVal }));
-                sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify({ login: idVal, password: passVal, doctorName: data.doctorName || 'Адміністратор' }));
-                window.location.href = '/#admin';
+                sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify({ login: idVal, password: passVal, doctorName: data.doctorName || '', isAdmin: true }));
+                window.location.href = 'doctor-dashboard';
             } else if (data.success && data.role === 'doctor') {
                 // Лікар → кабінет лікаря
                 sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify({ login: idVal, password: passVal, doctorName: data.doctorName || '' }));
                 window.location.href = 'doctor-dashboard';
             } else if (data.success) {
                 // Пацієнт → особистий кабінет
-                localStorage.setItem('hz_user', JSON.stringify({ email: idVal, name: (data.user && data.user.name) || '', status: (data.user && data.user.status) || 'free' }));
+                localStorage.setItem('hz_user', JSON.stringify({ email: (data.user && data.user.email) || idVal, name: (data.user && data.user.name) || '', status: (data.user && data.user.status) || 'free', token: data.token }));
                 window.location.href = 'profile';
             } else { alert(data.error || 'Невірний логін або пароль'); btn.innerText = 'УВІЙТИ'; btn.disabled = false; }
         } catch (err) { alert('Помилка сервера. Спробуйте пізніше.'); btn.innerText = 'УВІЙТИ'; btn.disabled = false; }
@@ -223,11 +221,11 @@
         try {
             const res = await fetch('https://andreygerc11-music-site.onrender.com/api/social-auth', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: payload.email, name: payload.name })
+                body: JSON.stringify({ credential: response.credential })
             });
             const data = await res.json();
             if (data.success) {
-                localStorage.setItem('hz_user', JSON.stringify({ email: payload.email, status: data.status }));
+                localStorage.setItem('hz_user', JSON.stringify({ email: data.user.email, name: data.user.name || payload.name, status: data.user.status, token: data.token }));
                 window.location.href = 'profile';
             } else { alert('Помилка: ' + data.error); }
         } catch (err) { alert('Помилка зв\'язку з сервером.'); }

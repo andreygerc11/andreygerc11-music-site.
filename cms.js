@@ -1,14 +1,8 @@
-/* Повне керування сторінками сайту для власника (кабінет nadiya.pp.ua/#admin → «Сторінки сайту»).
-   Відвідувач бачить збережені зміни; власник у режимі #edit може:
-   • змінити будь-який текст, фото, адресу посилання/кнопки;
-   • пересунути блок ↑↓, сховати/показати, додати новий блок (заголовок, текст, фото, кнопка, відео) і видалити його;
-   • дизайн (кольори, шрифти, розмір) — у кабінеті, розділ «Дизайн»; нові сторінки — /p.html?s=назва. */
 (function () {
     if (window.__hzCms) return;
     window.__hzCms = 1;
     const API = 'https://andreygerc11-music-site.onrender.com';
     const KEY = 'nadiya_admin_creds';
-    if (/^#admin\b/i.test(location.hash) && !/owner/.test(location.pathname)) { location.replace('/owner.html'); return; }
 
     let creds = null;
     try { creds = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {}
@@ -41,7 +35,7 @@
         t[0].nodeValue = lead + v + tail;
         for (let i = 1; i < t.length; i++) t[i].nodeValue = ' ';
     }
-    const blocked = el => !!el.closest('#hzCmsBar,#hzCmsDlg,.hz-tools,[data-no-cms],#adminBar,#adminLogin');
+    const blocked = el => !!el.closest('#hzCmsBar,#hzCmsDlg,.hz-tools,[data-no-cms]');
 
     // ---- ключі рахуються один раз на ПОЧАТКОВІЙ сторінці (до будь-яких змін) ----
     function tagAll() {
@@ -318,12 +312,11 @@
         const bar = document.createElement('div'); bar.id = 'hzCmsBar';
         bar.innerHTML = '<b>✏️ Редагування</b><span id="hzMsg">Натисніть текст, фото чи посилання, щоб змінити. Кнопки ↑ ↓ 🙈 ➕ — у кутку кожного блоку.</span><span class="sp"></span>' +
             '<button class="gh" id="hzAdd">➕ Блок у кінець</button><button class="pri" id="hzSave">💾 Зберегти (0)</button>' +
-            (inFrame ? '' : '<button class="gh" id="hzOwner">⚙️ Кабінет</button>') + '<button class="gh" id="hzExit">Вийти</button>';
+            '<button class="gh" id="hzExit">Вийти</button>';
         document.body.appendChild(bar);
         document.body.style.paddingBottom = '76px';
         document.getElementById('hzSave').onclick = save;
         document.getElementById('hzAdd').onclick = () => addBlock('');
-        const o = document.getElementById('hzOwner'); if (o) o.onclick = () => { location.href = '/owner.html'; };
         document.getElementById('hzExit').onclick = () => { if (Object.keys(changed).length && !confirm('Є незбережені зміни. Вийти без збереження?')) return; location.hash = ''; location.reload(); };
         document.addEventListener('click', e => {
             if (blocked(e.target)) return;

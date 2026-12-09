@@ -45,7 +45,11 @@ app.use(cors({ origin: ['https://nadiya.pp.ua', 'https://www.nadiya.pp.ua', 'htt
 // Легкий keep-alive: будь-який пінг на /ping будить сервер (Render free засинає).
 // Пінгувати треба САМЕ цю onrender-адресу, а не сторінки сайту (вони на GitHub Pages).
 app.get('/ping', (req, res) => res.status(200).send('ok'));
-app.use(express.json({ limit: '50mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
+app.disable('x-powered-by');
+app.use((req, res, next) => { res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Strict-Transport-Security': 'max-age=31536000' }); next(); });
+const jsonBig = express.json({ limit: '50mb', verify: (req, res, buf) => { req.rawBody = buf; } });
+const jsonSmall = express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = buf; } });
+app.use((req, res, next) => (/^\/api\/(admin\/(upload|site-content)|wife-blog$)/.test(req.path) ? jsonBig : jsonSmall)(req, res, next));
 
 const upload = multer({ dest: '/tmp/', limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -79,6 +83,39 @@ const authRateLimiter = rateLimit({
     // власник (адмін) з правильним паролем — без обмеження; чужі спроби рахуються
     skip: async (req) => (await isNadiyaServer(req)) || isValidWifeAuth(req.body && req.body.login, req.body && req.body.password),
     message: { error: "Забагато спроб. Спробуйте пізніше." }
+});
+
+const SESS_KEY = process.env.SESSION_SECRET || crypto.createHash('sha256').update('nadiya-sess|' + (process.env.ADMIN_PASSWORD || '') + '|' + (process.env.GITHUB_TOKEN || '')).digest();
+function signUser(email) {
+    const p = Buffer.from(JSON.stringify({ e: String(email), x: Date.now() + 30 * 864e5 })).toString('base64url');
+    return p + '.' + crypto.createHmac('sha256', SESS_KEY).update(p).digest('base64url');
+}
+function readUser(req) {
+    const m = /^Bearer ([\w-]+)\.([\w-]+)$/.exec(req.headers.authorization || '');
+    if (!m) return null;
+    const sig = Buffer.from(crypto.createHmac('sha256', SESS_KEY).update(m[1]).digest('base64url'));
+    const got = Buffer.from(m[2]);
+    if (sig.length !== got.length || !crypto.timingSafeEqual(sig, got)) return null;
+    try { const o = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8')); return o.x > Date.now() && o.e ? o.e : null; } catch (e) { return null; }
+}
+app.use(['/api/patient', '/api/appointments/book', '/api/appointments/my', '/api/appointments/cancel', '/api/gemini', '/api/sync-lyrics'], async (req, res, next) => {
+    if (await isNadiyaServer(req)) return next();
+    const e = readUser(req);
+    if (!e) return res.status(401).json({ error: 'Сесія закінчилась — увійдіть знову', relogin: true });
+    if (req.body && typeof req.body === 'object') req.body.email = e;
+    req.userEmail = e;
+    next();
+});
+const contactLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false, message: { error: "Забагато повідомлень. Спробуйте пізніше." } });
+const OWNER_PATH = process.env.ADMIN_PATH || '';
+app.get('/api/p/:k/:f?', async (req, res) => {
+    const f = req.params.f || 'owner';
+    if (!OWNER_PATH || req.params.k.length !== OWNER_PATH.length || !crypto.timingSafeEqual(Buffer.from(req.params.k), Buffer.from(OWNER_PATH)) || !/^(owner|admin)$/.test(f) || !GITHUB_TOKEN || !PATIENTS_REPO)
+        return res.status(404).type('html').send('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET ' + String(req.path).replace(/[&<>"']/g, '') + '</pre>\n</body>\n</html>\n');
+    try {
+        const r = await axios.get(`https://api.github.com/repos/${PATIENTS_REPO}/contents/owner/${f}.html`, { headers: { 'Authorization': `token ${GITHUB_TOKEN}`, 'Accept': 'application/vnd.github.raw' }, responseType: 'text', transformResponse: x => x });
+        res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).type('text/plain').send(r.data);
+    } catch (e) { res.status(502).send(''); }
 });
 
 // Лікар або адміністратор у застосунку «Надія»: пароль там уже перевірено при вході, сервер застосунку
@@ -535,7 +572,7 @@ async function sendTelegramMessage(text) {
 }
 
 // Контактна форма сайту → лист адміну (Resend) + повідомлення в Telegram адміну.
-app.post('/api/contact', async (req, res) => {
+app.post('/api/contact', contactLimiter, async (req, res) => {
     try {
         const { name, email, message } = req.body || {};
         if (!name || !email || !message) return res.status(400).json({ error: "Заповніть усі поля." });
@@ -801,25 +838,7 @@ function sanitizeUser(user) {
     return safeUser;
 }
 
-app.post('/api/auth/user', async (req, res) => {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ error: "Email обов'язковий" });
-
-    let user = usersDB.find(u => u.email === email);
-    if (!user) {
-        user = { email: email, status: "free", clips_left: 1 };
-        usersDB.push(user);
-        await saveUsersToGitHub();
-        console.log(`🎉 Зареєстровано нового користувача: ${email}`);
-    }
-
-    if (email === 'admin@dev.com' || email === 'administration@dev.com') {
-        user.status = 'premium';
-        user.clips_left = 999;
-    }
-
-    res.json(sanitizeUser(user));
-});
+app.post('/api/auth/user', (req, res) => res.status(410).json({ error: 'Увійдіть через сторінку входу' }));
 
 app.post('/api/gemini/text', async (req, res) => {
     const { email, payload, isStoryboard } = req.body;
@@ -930,7 +949,7 @@ app.post('/api/register', authRateLimiter, async (req, res) => {
             await savePatientRecord(em, rec);
         } catch (e) { /* профіль можна дозаповнити пізніше в кабінеті */ }
 
-        res.json({ success: true, user: sanitizeUser(newUser) });
+        res.json({ success: true, user: sanitizeUser(newUser), token: signUser(newUser.email) });
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -950,23 +969,37 @@ app.post('/api/login', authRateLimiter, async (req, res) => {
         const user = usersDB.find(u => (u.email || '').toLowerCase() === id.toLowerCase());
         const passwordMatches = user && user.password && await bcrypt.compare(password || '', user.password);
         if (passwordMatches) {
-            return res.json({ success: true, role: 'patient', user: sanitizeUser(user) });
+            return res.json({ success: true, role: 'patient', user: sanitizeUser(user), token: signUser(user.email) });
         }
 
         res.json({ error: "Невірний логін або пароль" });
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+const GOOGLE_SIGNIN_CLIENT = process.env.GOOGLE_SIGNIN_CLIENT || '724333690730-kjj7rl1tn72vq452flbdhb1ngq3q7dqd.apps.googleusercontent.com';
 app.post('/api/social-auth', authRateLimiter, async (req, res) => {
     try {
-        const { email, name } = req.body;
-        let user = usersDB.find(u => u.email === email);
+        const trusted = await isNadiyaServer(req);
+        const cred = String((req.body && req.body.credential) || '');
+        if (trusted) {
+            const email = String(req.body.email || '').trim(), name = req.body.name;
+            if (!email) return res.status(400).json({ error: "Email обов'язковий" });
+            let user = usersDB.find(u => u.email === email);
+            if (!user) { user = { email, name, status: "free", clips_left: 1 }; usersDB.push(user); await saveUsersToGitHub(); }
+            return res.json({ success: true, user: sanitizeUser(user) });
+        }
+        if (!cred) return res.status(400).json({ error: 'Оновіть сторінку й спробуйте ще раз' });
+        let g;
+        try { g = (await axios.get('https://oauth2.googleapis.com/tokeninfo', { params: { id_token: cred }, timeout: 10000 })).data; } catch (e) { return res.status(401).json({ error: 'Гугл не підтвердив вхід' }); }
+        if (g.aud !== GOOGLE_SIGNIN_CLIENT || !(g.email_verified === true || g.email_verified === 'true') || !g.email) return res.status(401).json({ error: 'Гугл не підтвердив вхід' });
+        const email = String(g.email).toLowerCase(), name = String(g.name || '').slice(0, 150);
+        let user = usersDB.find(u => (u.email || '').toLowerCase() === email);
         if (!user) {
             user = { email, name, status: "free", clips_left: 1 };
             usersDB.push(user);
             await saveUsersToGitHub();
         }
-        res.json({ success: true, user: sanitizeUser(user) });
+        res.json({ success: true, user: sanitizeUser(user), token: signUser(user.email) });
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1007,6 +1040,9 @@ app.get('/api/music', async (req, res) => {
 
 app.get('/api/stream/:fileId', async (req, res) => {
     try {
+        if (!/^[\w-]{10,80}$/.test(req.params.fileId)) return res.status(404).end();
+        if (!globalMusicList.some(m => m.fullId === req.params.fileId)) await fetchMusicFromDrive();
+        if (!globalMusicList.some(m => m.fullId === req.params.fileId)) return res.status(404).end();
         // Проксіюємо Range-заголовок до Google Drive, щоб браузер міг
         // коректно перемотувати та буферизувати потік.
         const headers = {};
@@ -1814,7 +1850,7 @@ app.post('/api/patient/review', authRateLimiter, async (req, res) => {
 });
 
 app.get('/api/reviews', (req, res) => {
-    res.json(siteReviews.filter(r => r.status === 'approved'));
+    res.json(siteReviews.filter(r => r.status === 'approved').map(r => ({ id: r.id, name: r.name, text: r.text, rating: r.rating, createdAt: r.createdAt })));
 });
 
 // ==========================================
@@ -2276,14 +2312,14 @@ app.post('/api/doctor/verify', authRateLimiter, (req, res) => {
 
 // Редагування блогу / медхабу — доступне КОЖНОМУ лікарю (getDoctorAuth); публікація
 // підписується його іменем. Категорії: rehab_wife (порада медхабу) або блог news/psychology/rehab.
-app.post('/api/wife-blog/verify', (req, res) => {
+app.post('/api/wife-blog/verify', authRateLimiter, (req, res) => {
     const { login, password } = req.body;
     const auth = getDoctorAuth(login, password);
     if (auth) return res.json({ success: true, doctorName: auth.name });
     res.status(403).json({ error: "Невірний логін або пароль" });
 });
 
-app.post('/api/wife-blog', async (req, res) => {
+app.post('/api/wife-blog', authRateLimiter, async (req, res) => {
     const { login, password, title, content, category } = req.body;
     const auth = getDoctorAuth(login, password);
     if (!auth) return res.status(403).json({ error: "Доступ лише для лікаря або адміністратора" });
@@ -2322,7 +2358,7 @@ app.post('/api/admin/blog/generate', authRateLimiter, (req, res) => {
     res.json({ success: true, started: true });
 });
 
-app.post('/api/wife-blog/delete', async (req, res) => {
+app.post('/api/wife-blog/delete', authRateLimiter, async (req, res) => {
     const { login, password, id } = req.body;
     if (!getDoctorAuth(login, password)) {
         return res.status(403).json({ error: "Доступ лише для лікаря або адміністратора" });

@@ -279,6 +279,17 @@
 
         let currentUser = null;
         try { currentUser = JSON.parse(localStorage.getItem('hz_user')); } catch(e) {}
+        if (currentUser && !currentUser.token) { localStorage.removeItem('hz_user'); currentUser = null; }
+        const _fetch = window.fetch.bind(window);
+        window.fetch = async (u, o) => {
+            if (typeof u === 'string' && u.indexOf(API) === 0 && currentUser && currentUser.token) {
+                o = Object.assign({}, o); o.headers = Object.assign({}, o.headers, { Authorization: 'Bearer ' + currentUser.token });
+                const r = await _fetch(u, o);
+                if (r.status === 401) { localStorage.removeItem('hz_user'); safeRedirect('login'); }
+                return r;
+            }
+            return _fetch(u, o);
+        };
 
         if (!currentUser) {
             safeRedirect("login");

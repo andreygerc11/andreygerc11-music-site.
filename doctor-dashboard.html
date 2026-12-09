@@ -530,7 +530,7 @@
             const content = document.getElementById('patientDetailContent');
             const consultations = (patient.consultations || []).slice().reverse();
             const documents = patient.documents || [];
-            const isAdmin = doctorCreds && (doctorCreds.login || '').toLowerCase() === 'administration@dev.com';
+            const isAdmin = doctorCreds && !!doctorCreds.isAdmin;
 
             content.innerHTML = `
                 <h2>${escapeHtml(patient.fullName) || 'Без імені'}</h2>

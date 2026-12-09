@@ -251,11 +251,11 @@
             const res = await fetch('https://andreygerc11-music-site.onrender.com/api/social-auth', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: payload.email, name: payload.name })
+                body: JSON.stringify({ credential: response.credential })
             });
             const data = await res.json();
             if (data.success) {
-                localStorage.setItem('hz_user', JSON.stringify({ email: payload.email, name: payload.name }));
+                localStorage.setItem('hz_user', JSON.stringify({ email: data.user.email, name: data.user.name || payload.name, token: data.token }));
                 window.location.href = 'profile';
             }
         } catch (err) {
