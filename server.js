@@ -1293,11 +1293,23 @@ function normTitle(t) {
     return (t || '').toLowerCase().replace(/<[^>]*>/g, ' ').replace(/[^0-9a-zа-яіїєґ ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 // Чи така стаття вже є в блозі (за джерелом RSS або за нормалізованим заголовком).
+function titleWords(t) {
+    return new Set(normTitle(t).split(' ').filter(w => w.length > 3).map(w => w.slice(0, 5)));
+}
+function similarTitles(a, b) {
+    const x = titleWords(a), y = titleWords(b);
+    if (x.size < 2 || y.size < 2) return false;
+    let n = 0; x.forEach(w => { if (y.has(w)) n++; });
+    return n >= 3 && n / (x.size + y.size - n) >= 0.4;
+}
 function articleAlreadyExists(rawTitle, translatedTitle) {
     const nt = normTitle(translatedTitle);
-    return aiBlogPosts.some(p =>
+    if (/(\S{3,})\1{2,}/i.test(translatedTitle || '')) return true;
+    if (/гороскоп|horoscope|астролог/i.test((rawTitle || '') + ' ' + (translatedTitle || ''))) return true;
+    return aiBlogPosts.some((p, i) =>
         (rawTitle && p.originalTitle === rawTitle) ||
-        (nt && normTitle(p.title) === nt)
+        (nt && normTitle(p.title) === nt) ||
+        (i < 80 && p.category !== 'rehab_wife' && (similarTitles(p.title, translatedTitle) || (rawTitle && p.originalTitle && similarTitles(p.originalTitle, rawTitle))))
     );
 }
 
