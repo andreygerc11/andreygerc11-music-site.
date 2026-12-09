@@ -1358,7 +1358,8 @@ async function saveBlogToGitHub() {
             content: contentEncoded, 
             sha 
         }, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } });
-    } catch (e) {}
+        return true;
+    } catch (e) { console.error('❌ Блог не збережено в GitHub:', e.message); return false; }
 }
 
 const allBlogSources = [
@@ -1421,8 +1422,21 @@ ${esc(short)}...
     } catch (e) { console.error('❌ Телеграм-канал:', e.message); }
 }
 
-async function fetchAndRewriteBlog() {
+let blogRunning = false;
+async function fetchAndRewriteBlog(onStart) {
     if (!GROQ_API_KEY) { console.log("❌ GROQ_API_KEY не налаштований"); return; }
+    if (blogRunning) return;
+    if (!blogLoaded) await syncBlogFromGitHub();
+    if (!blogLoaded) { console.error('❌ Генерацію блогу пропущено: блог з GitHub не завантажено'); return; }
+    if (onStart) {
+        const last = aiBlogPosts.reduce((m, p) => (p && p.originalTitle && p.id > m) ? p.id : m, 0);
+        if (Date.now() - last < 11 * 3600000) { console.log('✅ Блог свіжий, при запуску не генерую'); return; }
+    }
+    blogRunning = true;
+    try { await runBlogGeneration(); } finally { blogRunning = false; }
+}
+
+async function runBlogGeneration() {
     console.log("🔄 Запуск автоматичної генерації блогу (5 новин + 3 психологія)...");
 
     // Зачистка статті: прибираємо БУДЬ-ЯКІ HTML-теги (щоб <h2> тощо ніколи не потрапляли в текст),
@@ -1475,6 +1489,8 @@ async function fetchAndRewriteBlog() {
                     title: translatedTitle, content: articleContent, imageUrl: pickBanner('news', translatedTitle, articleContent)
                 });
                 addedCount++; newsAddedThisRun++;
+                const saved = await saveBlogToGitHub();
+                if (!saved) { aiBlogPosts.shift(); addedCount--; console.error('❌ Пост не збережено — у канал не шлю'); break; }
 
                 await postToChannel('📰', translatedTitle, articleContent);
                 await new Promise(r => setTimeout(r, 6000));
@@ -1522,6 +1538,8 @@ async function fetchAndRewriteBlog() {
                     title: translatedTitle || cleanTitle, content: articleContent, imageUrl: pickBanner('psychology', translatedTitle || cleanTitle, articleContent)
                 });
                 addedCount++; psychAddedThisRun++;
+                const saved = await saveBlogToGitHub();
+                if (!saved) { aiBlogPosts.shift(); addedCount--; console.error('❌ Пост не збережено — у канал не шлю'); break; }
                 await postToChannel('🫂', translatedTitle || cleanTitle, articleContent);
 
                 await new Promise(r => setTimeout(r, 6000));
@@ -1568,6 +1586,8 @@ async function fetchAndRewriteBlog() {
                     title: translatedTitle, content: articleContent, imageUrl: pickBanner('rehab', translatedTitle, articleContent)
                 });
                 addedCount++; rehabAddedThisRun++;
+                const saved = await saveBlogToGitHub();
+                if (!saved) { aiBlogPosts.shift(); addedCount--; console.error('❌ Пост не збережено — у канал не шлю'); break; }
                 await postToChannel('💪', translatedTitle || cleanTitle, articleContent);
 
                 await new Promise(r => setTimeout(r, 6000));
@@ -2378,7 +2398,7 @@ Promise.all([syncBlogFromGitHub(), fetchMusicFromDrive(), syncUsersFromGitHub(),
     app.listen(PORT, '0.0.0.0', () => {
         console.log(`🚀 Сервер успішно запущено на порту ${PORT}`);
 
-        setTimeout(fetchAndRewriteBlog, 30000);
+        setTimeout(() => fetchAndRewriteBlog(true), 30000);
         // перевірка ключа Groq при старті (видно в журналі Рендера)
         if (GROQ_API_KEY) axios.get('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': `Bearer ${GROQ_API_KEY}` }, timeout: 15000 })
             .then(r => console.log(`🤖 Ключ Groq працює (моделей доступно: ${(r.data.data || []).length})`))
