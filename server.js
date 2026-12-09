@@ -1327,9 +1327,10 @@ async function syncBlogFromGitHub() {
     for (let i = 0; i < 3 && !blogLoaded; i++) {
         try {
             const res = await axios.get(`https://api.github.com/repos/${GITHUB_REPO}/contents/blog_posts.json`, {
-                headers: { 'Authorization': `token ${GITHUB_TOKEN}` }
+                headers: { 'Authorization': `token ${GITHUB_TOKEN}`, 'Accept': 'application/vnd.github.raw' },
+                responseType: 'text', transformResponse: [d => d], maxContentLength: Infinity
             });
-            aiBlogPosts = JSON.parse(Buffer.from(res.data.content, 'base64').toString('utf8'));
+            aiBlogPosts = JSON.parse(res.data);
             blogLoaded = true;
             console.log(`📚 Завантажено ${aiBlogPosts.length} постів з GitHub`);
         } catch (e) {
@@ -1347,8 +1348,8 @@ async function saveBlogToGitHub() {
         const url = `https://api.github.com/repos/${GITHUB_REPO}/contents/blog_posts.json`;
         let sha = null;
         try { 
-            const getRes = await axios.get(url, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } }); 
-            sha = getRes.data.sha; 
+            const getRes = await axios.get(url, { headers: { 'Authorization': `token ${GITHUB_TOKEN}`, 'Accept': 'application/vnd.github.object' } });
+            sha = getRes.data.sha;
         } catch (e) {}
 
         const contentEncoded = Buffer.from(JSON.stringify(aiBlogPosts, null, 2), 'utf8').toString('base64');
@@ -1357,7 +1358,7 @@ async function saveBlogToGitHub() {
             message: `Автооновлення блогу (${new Date().toLocaleDateString('uk-UA')})`, 
             content: contentEncoded, 
             sha 
-        }, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } });
+        }, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` }, maxBodyLength: Infinity, maxContentLength: Infinity });
         return true;
     } catch (e) { console.error('❌ Блог не збережено в GitHub:', e.message); return false; }
 }
