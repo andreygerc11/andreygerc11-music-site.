@@ -10,10 +10,16 @@
 html,body{margin:0;background:#141414;color:#e8e8e8;font:14px "Segoe UI",system-ui,sans-serif}
 .bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#1f1f1f;border-bottom:1px solid #2c2c2c}
 .tag{color:#9a9a9a;flex:1}
+.tag.thanks{color:#2fd16a;font-weight:600}
 button{font:inherit;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
-#buy{background:#2f81f7;color:#fff;font-weight:600}
+#buy{background:#ff6b2b;color:#fff;font-weight:600}
 #close{background:#333;color:#ddd}
 #close[disabled]{opacity:.55;cursor:default}
+.reward #close{display:none}
+.prog{height:4px;background:#2c2c2c}
+.prog i{display:block;height:100%;width:0;background:#2f81f7;transition:width .9s linear}
+.vbox{display:flex;justify-content:center;padding:16px 16px 0}
+#vid{width:100%;max-width:640px;aspect-ratio:16/9;background:#000;border-radius:12px}
 .wrap{display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:flex-start;width:100%}
 .slot{min-height:90px;display:flex;justify-content:center}
@@ -32,6 +38,22 @@ button{font:inherit;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
   <button id="buy">Прибрати рекламу — 175 ₴/міс</button>
   <button id="close" disabled>Закрити (5)</button>
 </div>
+<div class="prog" id="progbox" hidden><i id="prog"></i></div>
+<div class="vbox" id="vbox" hidden><video id="vid" muted autoplay playsinline preload="auto"></video></div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  if(q.get('mode')!=='reward')return;
+  document.documentElement.className='reward';
+  document.getElementById('vbox').hidden=false;
+  document.getElementById('progbox').hidden=false;
+  var lg=(q.get('lang')||'uk')==='uk'?'uk':'en', v=document.getElementById('vid'), set=false;
+  function put(src){if(set)return;set=true;v.src=src;var p=v.play();if(p&&p.catch)p.catch(function(){window.adBad=true})}
+  setTimeout(function(){put('video/pro_'+lg+'.mp4')},2500);
+  fetch('videos.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var a=j[lg]||j.en||[];if(a.length)put(a[Math.floor(Math.random()*a.length)])}).catch(function(){put('video/pro_'+lg+'.mp4')});
+  var n=0;(function ping(){var a=window.pywebview&&window.pywebview.api;if(a&&a.ready){a.ready()}else if(n++<60){setTimeout(ping,500)}})();
+})();
+</script>
 <div class="wrap">
   <div class="slot wide">
     <script>atOptions={'key':'f686d3880b610118e6aac1f52ffc8800','format':'iframe','height':90,'width':728,'params':{}};</script>
@@ -47,30 +69,64 @@ button{font:inherit;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
       <div id="container-4392b4b58ca1f836104b146733046dc2"></div>
     </div>
   </div>
-  <a class="offer" id="offer" href="https://asiafilm.org/4/e24c9d15ef3fdedd0295b7119ce52be2"><img src="ad_partner.png" alt=""><b>Пропозиція дня від партнерів</b><span>Відкрити →</span></a>
+  <a class="offer" id="offer" href="https://asiafilm.org/4/e24c9d15ef3fdedd0295b7119ce52be2" target="_blank" rel="noopener"><img src="ad_partner.png" alt=""><b>Пропозиція дня від партнерів</b><span>Відкрити →</span></a>
   <p class="hint" id="hint">Набридла реклама? Підписка прибирає її повністю.</p>
 </div>
 <script>
 (function(){
-  var q=new URLSearchParams(location.search), uk=(q.get('lang')||'uk')==='uk';
+  var q=new URLSearchParams(location.search), uk=(q.get('lang')||'uk')==='uk', reward=q.get('mode')==='reward';
+  var tag=document.getElementById('tag'), c=document.getElementById('close');
   if(!uk){
     document.documentElement.lang='en';
     document.title='Advertisement';
-    document.getElementById('tag').textContent='Advertisement · Torent is free thanks to ads';
+    tag.textContent='Advertisement · Torent is free thanks to ads';
     document.getElementById('buy').textContent='Remove ads — $3.89/month';
     document.getElementById('hint').textContent='Tired of ads? A subscription removes them completely.';
   }
-  var left=5, c=document.getElementById('close');
-  function lbl(){c.textContent=(uk?'Закрити':'Close')+(left>0?' ('+left+')':'');c.disabled=left>0}
-  lbl();
-  var t=setInterval(function(){left--;lbl();if(left<=0)clearInterval(t)},1000);
   function api(){return window.pywebview&&window.pywebview.api}
-  c.onclick=function(){if(left<=0&&api())api().close()};
   var a=document.getElementById('offer');
   a.querySelector('img').src=uk?'ad_partner.png':'ad_partner_en.png';
   a.querySelector('b').textContent=uk?'Пропозиція дня від партнерів':'Deal of the day from our partners';
   a.querySelector('span').textContent=uk?'Відкрити →':'Open →';
   document.getElementById('buy').onclick=function(){if(api())api().buy();else location.href='https://nadiya.pp.ua/buy.html?p=torrent'+(uk?'':'&lang=en')};
+  if(!reward){
+    var left=parseInt(q.get('delay'))||5;
+    var lbl=function(){c.textContent=(uk?'Закрити':'Close')+(left>0?' ('+left+')':'');c.disabled=left>0};
+    lbl();
+    var t=setInterval(function(){left--;lbl();if(left<=0)clearInterval(t)},1000);
+    c.onclick=function(){if(left<=0&&api())api().close()};
+    return;
+  }
+  var NAMES={uk:{create:'Створення торентів',player:'Вбудований плеєр',theme:'Преміальні теми',seq:'Дивитися під час завантаження',catalog:'Каталог законних торентів',search:'Пошук торентів',speed:'Розумна швидкість',after:'Дія після завантаження',analysis:'Детальний аналіз роздачі'},
+    en:{create:'Torrent creation',player:'Built-in player',theme:'Premium themes',seq:'Watch while downloading',catalog:'Legal torrent catalog',search:'Torrent search',speed:'Smart speed',after:'Action after download',analysis:'Detailed swarm analysis'}};
+  var f=q.get('f')||'', name=(NAMES[uk?'uk':'en'][f])||(uk?'функція Pro':'Pro feature');
+  document.getElementById('hint').textContent=uk?'Після перегляду вікно закриється само. Не хочете дивитися рекламу? Оформіть Pro.':"The window closes by itself after the video. Don't want to watch ads? Get Pro.";
+  var v=document.getElementById('vid'), bar=document.getElementById('prog'), vb=document.getElementById('vbox');
+  var mode='video', watched=0, last=-1, stall=0, left=15, total=15, over=false;
+  function show(sec,frac){tag.textContent=(uk?'Реклама · ще ':'Ad · ')+sec+(uk?' с · потім відкриється: ':' s left · then unlocks: ')+name;bar.style.width=Math.min(100,Math.round(frac*100))+'%'}
+  function fallback(){if(mode!=='video'||over)return;mode='banner';vb.hidden=true;try{v.pause()}catch(e){}left=Math.max(5,Math.ceil(15-watched));total=left;show(left,0)}
+  function finish(){
+    if(over)return;over=true;clearInterval(t);bar.style.width='100%';tag.className='tag thanks';
+    tag.textContent=f==='after'?(uk?'Дякуємо! Комп’ютер виконає дію, коли все завантажиться. Вікно закривається…':'Thank you! The computer will do it when everything is downloaded. Closing…'):(uk?'Дякуємо! '+name+' відкрито на 30 хвилин. Вікно закривається…':'Thank you! Unlocked for 30 minutes: '+name+'. Closing…');
+    var n=0;setTimeout(function go(){var p=api();if(p&&p.done){p.done().then(function(ok){if(!ok&&n++<120)setTimeout(go,1000)}).catch(function(){if(n++<120)setTimeout(go,1000)})}else if(n++<120){setTimeout(go,1000)}},1200);
+  }
+  var t=setInterval(function(){
+    if(document.hidden||over)return;
+    if(mode==='video'){
+      if(window.adBad||v.error){fallback();return}
+      var d=v.duration, ct=v.currentTime||0;
+      if(ct>last+0.2){watched+=Math.min(1.5,ct-Math.max(0,last));last=ct;stall=0}else{stall++}
+      if(stall>=8){fallback();return}
+      if(v.paused&&!v.ended){var p=v.play();if(p&&p.catch)p.catch(function(){})}
+      if(d&&isFinite(d))show(Math.max(0,Math.ceil(d-ct)),ct/d);else show('…',0);
+    }else{
+      left--;show(Math.max(0,left),(total-left)/total);
+      if(left<=0)finish();
+    }
+  },1000);
+  v.addEventListener('ended',function(){if(mode==='video')finish()});
+  v.addEventListener('error',fallback);
+  document.addEventListener('visibilitychange',function(){if(mode!=='video'||over)return;if(document.hidden)v.pause();else{var p=v.play();if(p&&p.catch)p.catch(function(){})}});
 })();
 </script>
 <script data-cfasync="false" src="https://bauval.org/14/44713c52c70ac3530ed38a0bdeeabd39"></script>
