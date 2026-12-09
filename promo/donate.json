@@ -8,7 +8,8 @@
   {
    "title": "Номер картки банки (переказ з додатка банку)",
    "title_en": "Jar card number (transfer from a banking app)",
-   "value": "4874 1000 2361 6033"
+   "value": "4874 1000 2361 6033",
+   "store": false
   }
  ]
 }
