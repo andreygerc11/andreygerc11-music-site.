@@ -1,1 +1,14 @@
-{"items": []}
+{
+ "items": [
+  {
+   "title": "Банка Монобанку «На ліки» — будь-яка картка, будь-яка сума",
+   "title_en": "Monobank jar «For medicine» — any card, any amount",
+   "value": "https://send.monobank.ua/jar/AbPmnN2Bch"
+  },
+  {
+   "title": "Номер картки банки (переказ з додатка банку)",
+   "title_en": "Jar card number (transfer from a banking app)",
+   "value": "4874 1000 2361 6033"
+  }
+ ]
+}
