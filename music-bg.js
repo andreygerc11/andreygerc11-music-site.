@@ -8,7 +8,7 @@
     var ctx = null, an = null, srcNode = null, audioEl = null, fd = null, real = false, errs = 0;
     var lastResume = 0, scene = '1c', last = 0, tm = 0, fe = 16.7, qTimer = 0, qUp = 0, agc = -30;
 
-    var st = { kn: 0, hn: 0, fl: [0, 0, 0], thr: [0, 0, 0], js: 0, playing: false, bass: 0, mid: 0, treb: 0, lvl: 0, kick: 0, hat: 0, sp: new Float32Array(NB), pk: new Float32Array(NB) };
+    var st = { bn: 0, kn: 0, hn: 0, fl: [0, 0, 0], thr: [0, 0, 0], js: 0, playing: false, bass: 0, mid: 0, treb: 0, lvl: 0, kick: 0, hat: 0, sp: new Float32Array(NB), pk: new Float32Array(NB) };
     var raw = new Float32Array(NB), rawPrev = new Float32Array(NB), dbs = new Float32Array(NB), bref = new Float32Array(NB), sm = new Float32Array(NB);
     for (var bq = 0; bq < NB; bq++) bref[bq] = -60;
     var pkVel = new Float32Array(NB), pkHold = new Float32Array(NB);
@@ -21,6 +21,7 @@
     }
     function bidx(f) { var i = Math.round(Math.log(f / FMIN) / Math.log(FMAX / FMIN) * NB - 0.5); return Math.max(0, Math.min(NB - 1, i)); }
     function mkGroup(f1, f2, lo, hi, refr) { return { a: bidx(f1), b: bidx(f2), lo: lo, hi: hi, v: 0, last: 0, refr: refr, ring: new Float32Array(43), rp: 0 }; }
+    var LB = { r: new Float32Array(43), p: 0, e: 0, t: 0 };
     var groups = [mkGroup(45, 230, 0.1, 0.7, 0.22), mkGroup(300, 3400, 0.1, 0.7, 0.2), mkGroup(5000, 14000, 0.05, 0.5, 0.07)];
 
     var NH = 72, hist = [], histAcc = 0, histFrac = 0;
@@ -118,6 +119,15 @@
             } else {
                 g.v = ease(g.v, 0.14 + 0.1 * Math.sin(t * 0.5 + gi * 1.7), 3, dt);
             }
+        }
+        var be = 0, bf = 0, la = bidx(40), lb = bidx(130), ln = lb - la + 1;
+        for (i = la; i <= lb; i++) { be += raw[i]; var dq = raw[i] - rawPrev[i]; if (dq > 0) bf += dq; }
+        be /= ln; bf /= ln; st.be = be; st.bf = bf;
+        if (st.playing) {
+            LB.r[LB.p] = bf; LB.p = (LB.p + 1) % 43;
+            var lm = 0; for (i = 0; i < 43; i++) lm += LB.r[i]; lm /= 43;
+            LB.e += (be - LB.e) * (1 - Math.exp(-dt / 1.5));
+            if (bf > lm * 1.6 + 0.012 && bf > 0.03 && be > LB.e * 0.9 && be > 0.12 && t - LB.t > 0.16) { LB.t = t; st.bn++; }
         }
         for (i = 0; i < NB; i++) rawPrev[i] = raw[i];
         st.bass = groups[0].v; st.mid = groups[1].v; st.treb = groups[2].v;
