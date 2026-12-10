@@ -253,6 +253,7 @@ let reviewsSha = '';
 // підставляє значення поверх дефолтів за атрибутом data-cms. Зберігається у
 // публічному репо (site_content.json) — тексти не є чутливими.
 let siteContent = {};
+let siteContentReady = false;
 let siteContentSha = '';
 
 // Записи на прийом (календар). Чутливі дані (пацієнт+лікар+час) — зберігаємо у
@@ -706,9 +707,11 @@ async function syncSiteContentFromGitHub() {
         });
         siteContent = JSON.parse(Buffer.from(res.data.content, 'base64').toString('utf8'));
         siteContentSha = res.data.sha;
+        siteContentReady = true;
         console.log(`📝 Завантажено контент сайту: ${Object.keys(siteContent).length} полів`);
     } catch (e) {
-        siteContent = {};
+        if (!(e.response && e.response.status === 404)) { console.error('❌ Контент сайту не завантажився, повтор за 30 с'); setTimeout(syncSiteContentFromGitHub, 30000); }
+        else siteContentReady = true;
     }
 }
 
@@ -1956,6 +1959,7 @@ app.post('/api/admin/site-content', authRateLimiter, async (req, res) => {
         const big = /^(b:|o:|theme$|pages$)/.test(String(k));   // блоки/порядок/дизайн/сторінки — JSON
         if (typeof v === 'string') cleaned[String(k).slice(0, 100)] = v.slice(0, big ? 60000 : 4000);
     }
+    if (!siteContentReady) return res.status(503).json({ error: "Сервер ще завантажує вміст сайту — спробуйте за хвилину" });
     const prev = siteContent;
     const was = Object.keys(prev || {}).length;
     if (was > 10 && Object.keys(cleaned).length < was / 2 && !req.body.force) return res.status(409).json({ error: "Схоже, вміст сайту не завантажився до кінця — збереження скасовано, щоб нічого не стерти. Оновіть сторінку й спробуйте ще раз." });
