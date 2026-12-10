@@ -2448,6 +2448,97 @@ app.post('/api/wife-blog/delete', authRateLimiter, async (req, res) => {
 // ==========================================
 // 7. ЗАПУСК СЕРВЕРА
 // ==========================================
+
+let visits = { days: {}, recent: [] }, visitsSha = '', visitsDirty = false;
+const visitSeen = new Map();
+async function loadVisits() {
+    if (!GITHUB_TOKEN || !PATIENTS_REPO) return;
+    try {
+        const r = await axios.get(`https://api.github.com/repos/${PATIENTS_REPO}/contents/visits.json`, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } });
+        const v = JSON.parse(Buffer.from(r.data.content, 'base64').toString('utf8'));
+        visitsSha = r.data.sha;
+        visits.days = Object.assign(v.days || {}, visits.days);
+        visits.recent = (visits.recent || []).concat(v.recent || []).slice(0, 300);
+    } catch (e) {}
+}
+async function saveVisits() {
+    if (!visitsDirty || !GITHUB_TOKEN || !PATIENTS_REPO) return;
+    visitsDirty = false;
+    const url = `https://api.github.com/repos/${PATIENTS_REPO}/contents/visits.json`, h = { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } };
+    const content = Buffer.from(JSON.stringify(visits), 'utf8').toString('base64');
+    for (let i = 0; i < 2; i++) {
+        try {
+            if (!visitsSha || i) { try { visitsSha = (await axios.get(url, h)).data.sha; } catch (e) { visitsSha = ''; } }
+            const r = await axios.put(url, { message: 'Відвідування сайту', content, sha: visitsSha || undefined }, h);
+            visitsSha = r.data.content.sha; return;
+        } catch (e) {}
+    }
+    visitsDirty = true;
+}
+function kyivDay(d) { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(d); }
+function kyivHour(d) { return +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hour12: false }).format(d) % 24; }
+function uaInfo(ua) {
+    const dev = /iPad|Tablet|SM-T|Tab(?!le)/i.test(ua) ? 'Планшет' : /Mobi|Android|iPhone/i.test(ua) ? 'Телефон' : 'Комп\u2019ютер';
+    const os = /Windows/i.test(ua) ? 'Windows' : /iPhone|iPad|iOS/i.test(ua) ? 'iPhone / iPad' : /Android/i.test(ua) ? 'Android' : /Mac OS/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'Інше';
+    const br = /Viber/i.test(ua) ? 'Вайбер' : /Telegram/i.test(ua) ? 'Телеграм' : /FBAN|FBAV|Instagram/i.test(ua) ? 'Фейсбук / Інстаграм' : /Edg\//i.test(ua) ? 'Edge' : /OPR\//i.test(ua) ? 'Opera' : /SamsungBrowser/i.test(ua) ? 'Samsung' : /Firefox/i.test(ua) ? 'Firefox' : /Chrome/i.test(ua) ? 'Chrome' : /Safari/i.test(ua) ? 'Safari' : 'Інший';
+    return { dev, os, br };
+}
+function visitSource(ref, utm) {
+    const s = String(utm || '').toLowerCase() + ' ' + String(ref || '').toLowerCase();
+    if (!s.trim()) return 'Прямий захід';
+    const m = [['google', 'Google'], ['facebook', 'Фейсбук'], ['fb.', 'Фейсбук'], ['instagram', 'Інстаграм'], ['t.me', 'Телеграм'], ['telegram', 'Телеграм'], ['tiktok', 'ТікТок'], ['youtube', 'Ютуб'], ['viber', 'Вайбер'], ['bing', 'Bing'], ['duckduckgo', 'DuckDuckGo'], ['ukr.net', 'Ukr.net'], ['meta.ua', 'Meta.ua'], ['nadiya-apps', 'Застосунки'], ['radar', 'Застосунки']];
+    for (const [k, n] of m) if (s.includes(k)) return n;
+    try { return new URL(String(ref)).hostname.replace(/^www\./, '').slice(0, 40); } catch (e) { return String(utm).slice(0, 40) || 'Інше'; }
+}
+const TZ_PLACE = { 'Europe/Kiev': 'Україна', 'Europe/Kyiv': 'Україна', 'Europe/Uzhgorod': 'Україна', 'Europe/Zaporozhye': 'Україна', 'Europe/Simferopol': 'Україна', 'Europe/Warsaw': 'Польща', 'Europe/Berlin': 'Німеччина', 'Europe/Prague': 'Чехія', 'Europe/London': 'Велика Британія', 'Europe/Rome': 'Італія', 'Europe/Madrid': 'Іспанія', 'Europe/Paris': 'Франція', 'Europe/Vienna': 'Австрія', 'Europe/Bratislava': 'Словаччина', 'Europe/Budapest': 'Угорщина', 'Europe/Bucharest': 'Румунія', 'Europe/Chisinau': 'Молдова', 'Europe/Vilnius': 'Литва', 'Europe/Riga': 'Латвія', 'Europe/Tallinn': 'Естонія', 'Europe/Amsterdam': 'Нідерланди', 'Europe/Brussels': 'Бельгія', 'Europe/Dublin': 'Ірландія', 'Europe/Lisbon': 'Португалія', 'Europe/Stockholm': 'Швеція', 'Europe/Oslo': 'Норвегія', 'Europe/Helsinki': 'Фінляндія', 'Europe/Copenhagen': 'Данія', 'Europe/Zurich': 'Швейцарія', 'Europe/Istanbul': 'Туреччина', 'Asia/Jerusalem': 'Ізраїль', 'America/New_York': 'США', 'America/Chicago': 'США', 'America/Los_Angeles': 'США', 'America/Denver': 'США', 'America/Toronto': 'Канада', 'Europe/Moscow': 'росія' };
+const COUNTRY_UA = { UA: 'Україна', PL: 'Польща', DE: 'Німеччина', CZ: 'Чехія', GB: 'Велика Британія', IT: 'Італія', ES: 'Іспанія', FR: 'Франція', AT: 'Австрія', SK: 'Словаччина', HU: 'Угорщина', RO: 'Румунія', MD: 'Молдова', LT: 'Литва', LV: 'Латвія', EE: 'Естонія', NL: 'Нідерланди', BE: 'Бельгія', IE: 'Ірландія', PT: 'Португалія', SE: 'Швеція', NO: 'Норвегія', FI: 'Фінляндія', DK: 'Данія', CH: 'Швейцарія', TR: 'Туреччина', IL: 'Ізраїль', US: 'США', CA: 'Канада', RU: 'росія', BY: 'Білорусь' };
+const BOT_RE = /bot|crawl|spider|slurp|headless|lighthouse|preview|python|curl|wget|axios|node-fetch|monitor|uptime/i;
+const visitLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false });
+app.post('/api/hit', visitLimiter, express.text({ type: '*/*', limit: '4kb' }), (req, res) => {
+    res.status(204).end();
+    const ua = String(req.headers['user-agent'] || '');
+    if (!ua || BOT_RE.test(ua)) return;
+    let b = {}; try { b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}); } catch (e) { return; }
+    let path = String(b.p || '/').split(/[?#]/)[0].slice(0, 120).replace(/\/index\.html$/, '/').replace(/\.html$/, '');
+    if (!path.startsWith('/') || /18gv1fo83aca9rlf7jz7rvqu/.test(path)) return;
+    const now = new Date(), day = kyivDay(now);
+    const ip = req.ip || '';
+    const vid = crypto.createHmac('sha256', SESS_KEY).update('v|' + day + '|' + ip + '|' + ua).digest('base64').slice(0, 10);
+    const pv = vid + '|' + path;
+    if (visitSeen.get(pv) > Date.now() - 30 * 60000) return;
+    visitSeen.set(pv, Date.now());
+    if (visitSeen.size > 20000) visitSeen.clear();
+    const cc = String(req.headers['cf-ipcountry'] || '').toUpperCase();
+    const place = COUNTRY_UA[cc] || TZ_PLACE[String(b.tz || '')] || (cc && cc !== 'XX' ? cc : (b.tz ? String(b.tz).split('/')[0] === 'Europe' ? 'Європа (інше)' : 'Інше' : 'Невідомо'));
+    const { dev, os, br } = uaInfo(ua);
+    const src = b.int ? null : visitSource(b.r, b.u);
+    const d = visits.days[day] || (visits.days[day] = { v: 0, u: [], n: 0, pages: {}, src: {}, dev: {}, os: {}, br: {}, geo: {}, h: new Array(24).fill(0) });
+    d.v++; d.h[kyivHour(now)]++;
+    d.pages[path] = (d.pages[path] || 0) + 1;
+    const first = !d.u.includes(vid);
+    if (first) {
+        d.u.push(vid);
+        if (b.n) d.n++;
+        d.dev[dev] = (d.dev[dev] || 0) + 1; d.os[os] = (d.os[os] || 0) + 1; d.br[br] = (d.br[br] || 0) + 1; d.geo[place] = (d.geo[place] || 0) + 1;
+    }
+    if (src && first) d.src[src] = (d.src[src] || 0) + 1;
+    visits.recent.unshift({ t: now.toISOString(), id: vid, p: path, s: src || '', d: dev, o: os, b: br, g: place, w: String(b.w || '').slice(0, 12) });
+    visits.recent = visits.recent.slice(0, 300);
+    const keys = Object.keys(visits.days).sort();
+    while (keys.length > 120) delete visits.days[keys.shift()];
+    visitsDirty = true;
+});
+app.post('/api/admin/visits', (req, res) => {
+    const { login, password } = req.body || {};
+    if (!isValidWifeAuth(login, password)) return res.status(403).json({ error: "Доступ лише для адміністратора" });
+    const days = {};
+    for (const [k, d] of Object.entries(visits.days)) days[k] = Object.assign({}, d, { u: d.u.length });
+    res.json({ days, recent: visits.recent.slice(0, 200), today: kyivDay(new Date()) });
+});
+setInterval(saveVisits, 5 * 60 * 1000);
+process.on('SIGTERM', () => { saveVisits().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 8000); });
+loadVisits();
+
 const PORT = process.env.PORT || 10000;
 
 Promise.all([syncBlogFromGitHub(), fetchMusicFromDrive(), syncUsersFromGitHub(), syncReviewsFromGitHub(), syncSiteContentFromGitHub(), syncAppointmentsFromGitHub(), syncDoctorsFromGitHub()]).then(() => {
