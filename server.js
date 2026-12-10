@@ -1957,6 +1957,8 @@ app.post('/api/admin/site-content', authRateLimiter, async (req, res) => {
         if (typeof v === 'string') cleaned[String(k).slice(0, 100)] = v.slice(0, big ? 60000 : 4000);
     }
     const prev = siteContent;
+    const was = Object.keys(prev || {}).length;
+    if (was > 10 && Object.keys(cleaned).length < was / 2 && !req.body.force) return res.status(409).json({ error: "Схоже, вміст сайту не завантажився до кінця — збереження скасовано, щоб нічого не стерти. Оновіть сторінку й спробуйте ще раз." });
     siteContent = cleaned;
     const saved = await saveSiteContentToGitHub();
     if (!saved) { siteContent = prev; return res.status(500).json({ error: "Не вдалося зберегти — спробуйте ще раз за хвилину" }); }

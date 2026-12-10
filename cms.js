@@ -329,8 +329,9 @@
         if (!Object.keys(changed).length) { msg('Немає змін'); return; }
         msg('Зберігаю…');
         try {
-            let cur = {};
+            let cur = null;
             try { const r = await fetch(API + '/api/site-content', { cache: 'no-store' }); if (r.ok) cur = await r.json(); } catch (e) {}
+            if (!cur || typeof cur !== 'object') { msg('Сервер не відповів — спробуйте «Зберегти» ще раз за хвилину'); return; }
             const all = Object.assign({}, cur, changed);
             Object.keys(changed).forEach(k => { if (changed[k] === null) delete all[k]; });
             const r = await fetch(API + '/api/admin/site-content', { method: 'POST', headers: { 'Content-Type': 'application/json' },
