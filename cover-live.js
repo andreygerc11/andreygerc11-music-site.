@@ -154,7 +154,7 @@
         if (!fx) {
             fx = document.createElement('canvas');
             fx.id = 'apRingFx';
-            fx.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:6;mix-blend-mode:screen';
+            fx.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:6;mix-blend-mode:screen';
             document.body.appendChild(fx);
             fxc = fx.getContext('2d');
         }
@@ -177,6 +177,7 @@
         fxOn = true;
         var d = Math.min(window.devicePixelRatio || 1, 2), fw = Math.round(W * d), fh = Math.round(H * d);
         if (fx.width !== fw || fx.height !== fh) { fx.width = fw; fx.height = fh; }
+        if (fx.style.height !== H + 'px' || fx.style.width !== W + 'px') { fx.style.width = W + 'px'; fx.style.height = H + 'px'; }
         fxc.setTransform(d, 0, 0, d, 0, 0);
         fxc.clearRect(0, 0, W, H);
         var cx = r.left + r.width * 0.4994, cy = r.top + r.height * 0.449, k = r.width / 400, M = 64, cg = !!fxc.createConicGradient;
