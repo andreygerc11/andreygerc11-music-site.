@@ -1,10 +1,10 @@
 {
  "_": "Нова версія: новий випуск на github.com/andreygerc11/nadiya-apps (латинські назви файлів), копія на Гугл Диск, тут — url/code/name. Застосунки самі покажуть «Оновити», бот і кнопки сайту беруть файл звідси.",
  "antijam": {
-  "code": 41,
-  "name": "3.8.6",
-  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/antijam-3.8.6/Antyhlushylka.apk",
-  "notes": "Точніша точка в дорозі під час глушіння: без стрибків на кілометри, сумнівні точки мережі перевіряються, карти рідше перемикаються на сирі вежі",
+  "code": 42,
+  "name": "3.8.7",
+  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/antijam-3.8.7/Antyhlushylka.apk",
+  "notes": "Новий екран «Маршрут»: введіть адресу або торкніться карти — і відкрийте маршрут у Вейз, Гугл Картах чи іншому навігаторі (можна без платних доріг, автомагістралей і поромів). «Затори й події» — жива карта Вейз",
   "drive": "https://drive.usercontent.google.com/download?id=1Xg7Lb7CC1zb5-ljpcGsurJch8IsbBLv3&export=download&confirm=t"
  },
  "radar": {
