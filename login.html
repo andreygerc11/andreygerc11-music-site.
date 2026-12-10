@@ -190,12 +190,12 @@
             const idVal = document.getElementById('email').value.trim();
             const passVal = document.getElementById('password').value;
             if (data.success && data.role === 'admin') {
-                sessionStorage.setItem('nadiya_admin_creds', JSON.stringify({ login: idVal, password: passVal }));
-                sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify({ login: idVal, password: passVal, doctorName: data.doctorName || '', isAdmin: true }));
+                sessionStorage.setItem('nadiya_admin_creds', JSON.stringify({ login: idVal, staffToken: data.staffToken }));
+                sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify({ login: idVal, staffToken: data.staffToken, doctorName: data.doctorName || '', isAdmin: true }));
                 window.location.href = 'doctor-dashboard';
             } else if (data.success && data.role === 'doctor') {
                 // Лікар → кабінет лікаря
-                sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify({ login: idVal, password: passVal, doctorName: data.doctorName || '' }));
+                sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify({ login: idVal, staffToken: data.staffToken, doctorName: data.doctorName || '' }));
                 window.location.href = 'doctor-dashboard';
             } else if (data.success) {
                 // Пацієнт → особистий кабінет

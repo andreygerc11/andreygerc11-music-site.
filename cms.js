@@ -5,7 +5,7 @@
     const KEY = 'nadiya_admin_creds';
 
     let creds = null;
-    try { creds = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {}
+    try { creds = JSON.parse(sessionStorage.getItem(KEY)); if (!creds || !creds.staffToken) creds = null; } catch (e) {}
     const inFrame = window.top !== window;
     const wantEdit = !!creds && /#edit\b/.test(location.hash);   // редагування лише за явним #edit (перегляд у кабінеті — без нього)
     const isP = /\/p(\.html)?$/.test(location.pathname);
@@ -205,7 +205,7 @@
             try {
                 const dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
                 const r = await fetch(API + '/api/admin/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ login: creds.login, password: creds.password, dataUrl, key: (keyHint || 'img').replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, 30) }) });
+                    body: JSON.stringify({ staffToken: creds.staffToken, dataUrl, key: (keyHint || 'img').replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, 30) }) });
                 const j = await r.json().catch(() => ({}));
                 if (r.ok && j.url) { pv[j.url] = dataUrl; done(j.url, dataUrl); msg('Файл завантажено — натисніть «Зберегти»'); } else msg(j.error || 'Не вдалося завантажити');
             } catch (e) { msg('Немає зв’язку із сервером'); }
@@ -296,7 +296,7 @@
             let cur = {};
             try { const r = await fetch(API + '/api/site-content', { cache: 'no-store' }); if (r.ok) cur = await r.json(); } catch (e) {}
             const r = await fetch(API + '/api/admin/site-content', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ login: creds.login, password: creds.password, content: Object.assign({}, cur, changed) }) });
+                body: JSON.stringify({ staffToken: creds.staffToken, content: Object.assign({}, cur, changed) }) });
             const j = await r.json().catch(() => ({}));
             if (r.ok && j.success) { Object.keys(changed).forEach(k => delete changed[k]); document.getElementById('hzSave').textContent = '💾 Зберегти (0)'; msg('✅ Збережено — зміни вже на сайті'); }
             else if (r.status === 403) msg('Зберігати може лише адміністратор — увійдіть у кабінет з логіном і паролем адміністратора');

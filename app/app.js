@@ -1025,8 +1025,9 @@
   });
   let ownerC = null;
   try { ownerC = !S.token && JSON.parse(sessionStorage.getItem('nadiya_admin_creds')); } catch {}
-  if (ownerC && ownerC.login && ownerC.password) {
-    api('POST', '/login', { body: { login: ownerC.login, password: ownerC.password } }).then(saveAuth).catch(() => {}).finally(route);
+  if (ownerC && ownerC.staffToken) {
+    fetch('https://andreygerc11-music-site.onrender.com/api/staff/app-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffToken: ownerC.staffToken }) })
+      .then((r) => r.ok ? r.json() : Promise.reject(r)).then(saveAuth).catch(() => {}).finally(route);
   } else route();
   if (S.token) {
     registerPush();

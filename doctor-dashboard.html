@@ -209,7 +209,7 @@
     <script>
         const API = 'https://andreygerc11-music-site.onrender.com';
         let doctorCreds = null;
-        try { doctorCreds = JSON.parse(sessionStorage.getItem('nadiya_doctor_creds')); } catch(e) {}
+        try { doctorCreds = JSON.parse(sessionStorage.getItem('nadiya_doctor_creds')); if (doctorCreds && !doctorCreds.staffToken) doctorCreds = null; } catch(e) {}
 
         const STATUS_LABELS = {
             pending_payment: 'Очікує оплати',
@@ -233,7 +233,7 @@
             const res = await fetch(`${API}${path}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ login: doctorCreds.login, password: doctorCreds.password, ...extra })
+                body: JSON.stringify({ staffToken: doctorCreds.staffToken, ...extra })
             });
             return res;
         }
@@ -680,7 +680,7 @@
                 });
                 if (res.ok) {
                     const data = await res.json();
-                    doctorCreds = { login, password, doctorName: data.doctorName || '' };
+                    doctorCreds = { login, staffToken: data.staffToken, doctorName: data.doctorName || '' };
                     sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify(doctorCreds));
                     showListView();
                 } else {

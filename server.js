@@ -50,6 +50,15 @@ app.use((req, res, next) => { res.set({ 'X-Content-Type-Options': 'nosniff', 'X-
 const jsonBig = express.json({ limit: '50mb', verify: (req, res, buf) => { req.rawBody = buf; } });
 const jsonSmall = express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = buf; } });
 app.use((req, res, next) => (/^\/api\/(admin\/(upload|site-content)|wife-blog$)/.test(req.path) ? jsonBig : jsonSmall)(req, res, next));
+app.use((req, res, next) => {
+    const t = req.body && req.body.staffToken;
+    if (typeof t !== 'string') return next();
+    delete req.body.staffToken;
+    const c = readStaff(t);
+    if (!c) return res.status(403).json({ error: "Сесія закінчилась — увійдіть знову" });
+    req.body.login = c.login; req.body.password = c.password;
+    next();
+});
 
 const upload = multer({ dest: '/tmp/', limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -89,6 +98,32 @@ const SESS_KEY = process.env.SESSION_SECRET || crypto.createHash('sha256').updat
 function signUser(email) {
     const p = Buffer.from(JSON.stringify({ e: String(email), x: Date.now() + 30 * 864e5 })).toString('base64url');
     return p + '.' + crypto.createHmac('sha256', SESS_KEY).update(p).digest('base64url');
+}
+function staffCreds(login) {
+    const l = String(login || '').toLowerCase();
+    if (l === 'administration@dev.com' && ADMIN_PASSWORD) return { login: 'administration@dev.com', password: ADMIN_PASSWORD };
+    const d = doctorsList.find(x => x && typeof x.login === 'string' && x.password && x.login.toLowerCase() === l);
+    return d ? { login: d.login, password: d.password } : null;
+}
+const staffSig = (p) => crypto.createHmac('sha256', SESS_KEY).update('staff|' + p).digest('base64url');
+const pwTag = (pw) => crypto.createHash('sha256').update('pw|' + pw).digest('base64url').slice(0, 10);
+function signStaff(login) {
+    const c = staffCreds(login);
+    if (!c) return null;
+    const p = Buffer.from(JSON.stringify({ s: c.login, h: pwTag(c.password), x: Date.now() + 12 * 36e5 })).toString('base64url');
+    return p + '.' + staffSig(p);
+}
+function readStaff(t) {
+    const m = /^([\w-]+)\.([\w-]+)$/.exec(t || '');
+    if (!m) return null;
+    const sig = Buffer.from(staffSig(m[1])), got = Buffer.from(m[2]);
+    if (sig.length !== got.length || !crypto.timingSafeEqual(sig, got)) return null;
+    try {
+        const o = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8'));
+        if (!(o.x > Date.now())) return null;
+        const c = staffCreds(o.s);
+        return c && pwTag(c.password) === o.h ? c : null;
+    } catch (e) { return null; }
 }
 function readUser(req) {
     const m = /^Bearer ([\w-]+)\.([\w-]+)$/.exec(req.headers.authorization || '');
@@ -962,7 +997,7 @@ app.post('/api/login', authRateLimiter, async (req, res) => {
         // 1) Лікар або адміністратор (логіни з DOCTORS_JSON / administration@dev.com)
         const dAuth = getDoctorAuth(id, password);
         if (dAuth) {
-            return res.json({ success: true, role: dAuth.isAdmin ? 'admin' : 'doctor', doctorName: dAuth.name, login: id });
+            return res.json({ success: true, role: dAuth.isAdmin ? 'admin' : 'doctor', doctorName: dAuth.name, login: id, staffToken: signStaff(id) });
         }
 
         // 2) Пацієнт (email + пароль)
@@ -2340,7 +2375,7 @@ app.post('/api/doctor/verify', authRateLimiter, (req, res) => {
     const { login, password } = req.body;
     const auth = getDoctorAuth(login, password);
     if (!auth) return res.status(403).json({ error: "Невірний логін або пароль" });
-    res.json({ success: true, doctorName: auth.name });
+    res.json({ success: true, doctorName: auth.name, staffToken: signStaff(login) });
 });
 
 // Редагування блогу / медхабу — доступне КОЖНОМУ лікарю (getDoctorAuth); публікація
@@ -2348,8 +2383,17 @@ app.post('/api/doctor/verify', authRateLimiter, (req, res) => {
 app.post('/api/wife-blog/verify', authRateLimiter, (req, res) => {
     const { login, password } = req.body;
     const auth = getDoctorAuth(login, password);
-    if (auth) return res.json({ success: true, doctorName: auth.name });
+    if (auth) return res.json({ success: true, doctorName: auth.name, staffToken: signStaff(login) });
     res.status(403).json({ error: "Невірний логін або пароль" });
+});
+
+app.post('/api/staff/app-login', async (req, res) => {
+    const { login, password } = req.body || {};
+    if (!getDoctorAuth(login, password)) return res.status(403).json({ error: "Сесія закінчилась — увійдіть знову" });
+    try {
+        const r = await axios.post('https://family-radar-server.onrender.com/nadiya/api/login', { login, password }, { timeout: 60000, validateStatus: () => true });
+        res.status(r.status).json(r.data);
+    } catch (e) { res.status(502).json({ error: "Застосунок недоступний" }); }
 });
 
 app.post('/api/wife-blog', authRateLimiter, async (req, res) => {
