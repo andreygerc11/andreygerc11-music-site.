@@ -231,6 +231,19 @@
             .bg-text-row { font-size: 8vw; }
             .tg-eco-grid { grid-template-columns: 1fr; }
         }
+        html { overflow-x: clip; }
+        .about-grid { grid-template-columns: minmax(0,1fr) !important; }
+        .about-img-wrap, .ap-widget { min-width: 0; max-width: 100%; }
+        .ap-header { grid-template-columns: repeat(5, minmax(0,1fr)); }
+        .ap-share-btn, .ap-track-title { min-width: 0; }
+        @media (max-width: 520px) {
+            .ap-header { gap: 5px; padding: 10px; }
+            .ap-share-btn { padding: 8px 2px; }
+            .ap-share-btn p { display: none; }
+            .ap-share-btn h4 { font-size: .62rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ap-controls { gap: 10px; padding: 12px 14px; }
+            .ap-subscribe-btn { padding-left: 8px; padding-right: 8px; font-size: .62rem; }
+        }
     </style>
 <link rel="stylesheet" href="music-skins.css">
 </head>
