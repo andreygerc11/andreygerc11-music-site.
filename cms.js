@@ -372,7 +372,7 @@
                     mark(key, url);
                 }, key);
             }
-            const img = e.target.closest('img[data-hz-i]');
+            const img = (e.target.tagName === 'CANVAS' && e.target.parentElement && e.target.parentElement.querySelector(':scope > img[data-hz-i]')) || e.target.closest('img[data-hz-i]');
             if (img) { e.preventDefault(); e.stopPropagation(); return uploadFile('image/*', (url, p) => { img.src = p; mark(img.dataset.hzI, url); }, 'img_' + page); }
             const t = e.target.closest('[data-hz-t]');
             if (t) { e.preventDefault(); e.stopPropagation(); return editText(t); }
