@@ -122,7 +122,6 @@ footer a{color:var(--muted)}
 var API='https://family-radar-server.onrender.com';
 var BOT='https://t.me/nadiya_apps_bot';
 var P={
- antijam:{uk:'Антиглушилка',en:'Anti-Jam GPS',price:99,dev:2,icon:'icons/antijam.svg',os:'Android',d:{uk:'Тримає правильне місце на картах, коли глушать або підміняють GPS. Без реклами з підпискою.',en:'Keeps your position on maps correct when GPS is jammed or spoofed. No ads with a subscription.'}},
  radar:{uk:'Радар',en:'Radar',price:149,dev:5,icon:'icons/radar.svg',os:'Android + Windows',d:{uk:'Сімейний радар: де зараз рідні, захищений месенджер і дзвінки. До 5 пристроїв на всю родину.',en:'Family radar: where your loved ones are, plus a secure messenger and calls. Up to 5 devices for the whole family.'}},
  autosender:{uk:'Лінивець',en:'Sloth (auto-sender)',price:99,dev:1,icon:'icons/sloth.svg',os:'Android',d:{uk:'Надсилає повідомлення за розкладом у Ватсап, Телеграм, Вайбер і СМС.',en:'Sends scheduled messages in WhatsApp, Telegram, Viber and SMS.'}},
  adblock:{uk:'NoAds VPN',en:'NoAds VPN',price:150,dev:2,icon:'icons/adblock.svg',os:'Android, Android TV',d:{uk:'ВПН і блокувальник реклами в одному: реклама зникає в застосунках і браузерах.',en:'VPN and ad blocker in one: ads disappear in apps and browsers.'}},
@@ -171,6 +170,7 @@ var T={
   seller:'Seller: FOP Herts Andrii Kostiantynovych (sole proprietor), Ukraine',offer:'Public offer',all:'All apps',contacts:'Contacts',title:'Subscribe to apps — Hertz Electronics'}
 };
 var q=new URLSearchParams(location.search);
+if(q.get('p')==='antijam')location.replace('apps.html#f-antijam');
 var nav=(navigator.language||'').toLowerCase();
 var lang=q.get('lang')==='en'||q.get('lang')==='uk'?q.get('lang'):(/^(uk|ru|be)/.test(nav)?'uk':'en');
 var cur=P[q.get('p')]?q.get('p'):'torrent';
