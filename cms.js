@@ -35,13 +35,29 @@
         t[0].nodeValue = lead + v + tail;
         for (let i = 1; i < t.length; i++) t[i].nodeValue = ' ';
     }
+    const isSeg = v => typeof v === 'string' && v.slice(0, 7) === '{"seg":';
+    function setSegs(el, arr) {
+        ownTexts(el).forEach((n, i) => {
+            if (arr[i] == null) return;
+            const lead = (n.nodeValue.match(/^\s*/) || [''])[0], tail = (n.nodeValue.match(/\s*$/) || [''])[0];
+            n.nodeValue = lead + arr[i] + tail;
+        });
+    }
+    function applyText(el, v) {
+        if (isSeg(v)) { try { setSegs(el, JSON.parse(v).seg); return; } catch (e) {} }
+        setOwnText(el, v);
+    }
+    const orig = {};
     const blocked = el => !!el.closest('#hzCmsBar,#hzCmsDlg,.hz-tools,[data-no-cms]');
 
     // ---- ключі рахуються один раз на ПОЧАТКОВІЙ сторінці (до будь-яких змін) ----
     function tagAll() {
         document.body.querySelectorAll('*').forEach(el => {
             if (SKIP.test(el.tagName) || blocked(el) || el.closest('.hz-block')) return;
-            if (el.hasAttribute('data-cms') || ownTexts(el).length) el.dataset.hzT = el.getAttribute('data-cms') || 'a:' + page + ':' + hash(domPath(el));
+            if (el.hasAttribute('data-cms') || ownTexts(el).length) {
+                el.dataset.hzT = el.getAttribute('data-cms') || 'a:' + page + ':' + hash(domPath(el));
+                if (!el.hasAttribute('data-cms')) orig[el.dataset.hzT] = ownTexts(el).map(n => n.nodeValue.replace(/\s+/g, ' ').trim());
+            }
             if (el.tagName === 'IMG') el.dataset.hzI = el.getAttribute('data-cms-img') || 'i:' + page + ':' + hash(domPath(el));
             if (el.tagName === 'A') el.dataset.hzH = 'h:' + page + ':' + hash(domPath(el));
         });
@@ -116,8 +132,8 @@
         document.querySelectorAll('[data-hz-t]').forEach(el => {
             const k = el.dataset.hzT;
             if (!(k in content) || el.hasAttribute('data-cms')) return;      // data-cms застосовує сама сторінка
-            setOwnText(el, content[k]);
-            if (!content[k]) el.dataset.hzEmpty = '1';
+            applyText(el, content[k]);
+            if (!ownText(el)) el.dataset.hzEmpty = '1';
         });
         document.querySelectorAll('img[data-hz-i]').forEach(img => { if (!img.hasAttribute('data-cms-img') && content[img.dataset.hzI]) img.src = content[img.dataset.hzI]; });
         document.querySelectorAll('a[data-hz-h]').forEach(a => { const v = content[a.dataset.hzH]; if (v) a.setAttribute('href', v); });
@@ -149,7 +165,7 @@
     // ================= режим редагування =================
     let editing = false;
     const changed = {};
-    function mark(k, v) { changed[k] = v; content[k] = v; const b = document.getElementById('hzSave'); if (b) b.textContent = '💾 Зберегти (' + Object.keys(changed).length + ')'; msg('Є зміни — натисніть «Зберегти», щоб їх побачили всі.'); }
+    function mark(k, v) { changed[k] = v; if (v === null) delete content[k]; else content[k] = v; const b = document.getElementById('hzSave'); if (b) b.textContent = '💾 Зберегти (' + Object.keys(changed).length + ')'; msg('Є зміни — натисніть «Зберегти», щоб їх побачили всі.'); }
     function msg(t) { const m = document.getElementById('hzMsg'); if (m) m.textContent = t; }
     function editCss() {
         const s = document.createElement('style');
@@ -215,18 +231,38 @@
 
     function editText(el) {
         const k = el.dataset.hzT, a = el.closest('a[data-hz-h]');
-        const cur = el.hasAttribute('data-cms') ? el.textContent.replace(/\s+/g, ' ').trim() : ownText(el);
-        const fields = [{ k: 't', label: 'Текст (порожньо — сховати)', type: 'area', v: cur }];
+        const isCms = el.hasAttribute('data-cms'), nodes = isCms ? [] : ownTexts(el), multi = nodes.length > 1;
+        const segs = nodes.map(n => n.nodeValue.replace(/\s+/g, ' ').trim());
+        const cur = isCms ? el.textContent.replace(/\s+/g, ' ').trim() : ownText(el);
+        const near = n => { let s = n.nextSibling; while (s && !(s.nodeType === 1 && s.textContent.trim())) s = s.nextSibling; return s ? s.textContent.replace(/\s+/g, ' ').trim().slice(0, 30) : ''; };
+        const fields = multi ? segs.map((s, i) => ({ k: 's' + i, label: 'Частина ' + (i + 1) + ' з ' + segs.length + (near(nodes[i]) ? ' (перед «' + near(nodes[i]) + '»)' : ''), type: 'area', v: s }))
+            : [{ k: 't', label: 'Текст (порожньо — сховати)', type: 'area', v: cur }];
         if (a) fields.push({ k: 'h', label: 'Куди веде посилання / кнопка (адреса)', v: a.getAttribute('href') || '', ph: 'https://… або /сторінка.html' });
+        const o0 = orig[k], canReset = !isCms && o0 && (k in content || changed[k] !== undefined);
         dialog('✏️ Змінити', fields, o => {
-            const v = o.t.replace(/\s+/g, ' ').trim();
-            if (v !== cur) {
-                if (el.hasAttribute('data-cms')) el.textContent = v; else setOwnText(el, v);
-                el.dataset.hzEmpty = v ? '' : '1';
-                mark(k, v);
+            if (multi) {
+                const arr = segs.map((s, i) => o['s' + i].replace(/\s+/g, ' ').trim());
+                if (arr.join('\n') !== segs.join('\n')) {
+                    setSegs(el, arr);
+                    el.dataset.hzEmpty = arr.some(Boolean) ? '' : '1';
+                    mark(k, JSON.stringify({ seg: arr }));
+                }
+            } else {
+                const v = o.t.replace(/\s+/g, ' ').trim();
+                if (v !== cur) {
+                    if (isCms) el.textContent = v; else setOwnText(el, v);
+                    el.dataset.hzEmpty = v ? '' : '1';
+                    mark(k, v);
+                }
             }
             if (a && o.h.trim() !== (a.getAttribute('href') || '')) { a.setAttribute('href', o.h.trim()); mark(a.dataset.hzH, o.h.trim()); }
-        });
+        }, canReset ? { label: '↩ Повернути як було', run: () => {
+            const t = ownTexts(el);
+            if (t.length === o0.length) setSegs(el, o0);
+            else { [...el.childNodes].filter(n => n.nodeType === 3).forEach(n => { n.nodeValue = ' '; }); setOwnText(el, o0.join(' ')); }
+            el.dataset.hzEmpty = '';
+            mark(k, null);
+        } } : null);
     }
     function editLinkOnly(a) {
         dialog('🔗 Посилання', [{ k: 'h', label: 'Куди веде (адреса)', v: a.getAttribute('href') || '' }], o => { a.setAttribute('href', o.h.trim()); mark(a.dataset.hzH, o.h.trim()); });
@@ -295,8 +331,10 @@
         try {
             let cur = {};
             try { const r = await fetch(API + '/api/site-content', { cache: 'no-store' }); if (r.ok) cur = await r.json(); } catch (e) {}
+            const all = Object.assign({}, cur, changed);
+            Object.keys(changed).forEach(k => { if (changed[k] === null) delete all[k]; });
             const r = await fetch(API + '/api/admin/site-content', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ staffToken: creds.staffToken, content: Object.assign({}, cur, changed) }) });
+                body: JSON.stringify({ staffToken: creds.staffToken, content: all }) });
             const j = await r.json().catch(() => ({}));
             if (r.ok && j.success) { Object.keys(changed).forEach(k => delete changed[k]); document.getElementById('hzSave').textContent = '💾 Зберегти (0)'; msg('✅ Збережено — зміни вже на сайті'); }
             else if (r.status === 403) msg('Зберігати може лише адміністратор — увійдіть у кабінет з логіном і паролем адміністратора');
