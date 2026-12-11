@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Як опублікувати застосунок у Google Play: покроково | Hertz Electronics</title>
+<meta name="description" content="Покрокова інструкція публікації застосунку в Google Play: акаунт розробника, перевірка особи, закрите тестування, формат AAB, рівень API, декларація безпеки даних.">
+<link rel="canonical" href="https://nadiya.pp.ua/statti/yak-opublikuvaty-zastosunok-v-google-play">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="Hertz Electronics">
+<meta property="og:title" content="Як опублікувати застосунок у Google Play: покроково | Hertz Electronics">
+<meta property="og:description" content="Покрокова інструкція публікації застосунку в Google Play: акаунт розробника, перевірка особи, закрите тестування, формат AAB, рівень API, декларація безпеки даних.">
+<meta property="og:url" content="https://nadiya.pp.ua/statti/yak-opublikuvaty-zastosunok-v-google-play">
+<meta property="og:image" content="https://nadiya.pp.ua/icons/hertz-logo.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" href="/icons/hertz-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://nadiya.pp.ua/statti/yak-opublikuvaty-zastosunok-v-google-play#article",
+      "headline": "Як опублікувати застосунок у Google Play: покроково",
+      "description": "Покрокова інструкція публікації застосунку в Google Play: акаунт розробника, перевірка особи, закрите тестування, формат AAB, рівень API, декларація безпеки даних.",
+      "url": "https://nadiya.pp.ua/statti/yak-opublikuvaty-zastosunok-v-google-play",
+      "mainEntityOfPage": "https://nadiya.pp.ua/statti/yak-opublikuvaty-zastosunok-v-google-play",
+      "inLanguage": "uk",
+      "datePublished": "2026-12-11",
+      "dateModified": "2026-12-11",
+      "author": {
+        "@type": "Person",
+        "name": "Андрій Герц"
+      },
+      "publisher": {
+        "@id": "https://nadiya.pp.ua/apps#org"
+      },
+      "image": "https://nadiya.pp.ua/icons/hertz-logo.png"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Головна",
+          "item": "https://nadiya.pp.ua/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Статті",
+          "item": "https://nadiya.pp.ua/statti/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Як опублікувати застосунок у Google Play",
+          "item": "https://nadiya.pp.ua/statti/yak-opublikuvaty-zastosunok-v-google-play"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Скільки коштує акаунт розробника Google Play?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "За офіційною довідкою Google Play Console, реєстраційний внесок становить 25 доларів США і сплачується один раз."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Скільки тестувальників потрібно для першого випуску?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Для нових особистих акаунтів, створених після 13 листопада 2023 року, потрібно не менше 12 тестувальників, підписаних на закритий тест безперервно протягом 14 днів, перш ніж подати заявку на доступ до виробництва."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "У якому форматі завантажувати застосунок?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Нові застосунки публікуються у форматі Android App Bundle (AAB). Google Play сам генерує оптимізовані APK з пакета."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Чи потрібна декларація безпеки даних?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Так. Усі застосунки, опубліковані в Google Play (крім тих, що лише на внутрішньому тестуванні), мають заповнити форму безпеки даних і додати політику конфіденційності."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:#080b11;color:#d5dbe6;font-family:'Montserrat',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.7;font-size:16px;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+a{color:#00f2fe;text-decoration:none}a:hover{text-decoration:underline}
+.top{border-bottom:1px solid rgba(255,255,255,.08);background:rgba(8,11,17,.92);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+.top div{max-width:900px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:.95rem}
+.brand img{width:32px;height:32px;border-radius:9px;object-fit:cover}
+.top nav a{font-size:.85rem;font-weight:600;color:#aab4c5;margin-left:14px}
+main{max-width:900px;margin:0 auto;padding:22px 18px 60px}
+.crumbs{font-size:.8rem;color:#8791a3;margin-bottom:22px}
+.crumbs a{color:#8fa0bb}.crumbs span{margin:0 6px}
+h1{font-size:clamp(1.7rem,6vw,2.6rem);line-height:1.2;font-weight:900;color:#fff;margin-bottom:18px;background:linear-gradient(90deg,#fff,#00f2fe 60%,#4facfe);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.lead{font-size:1.08rem;color:#e3e8f0;margin-bottom:26px}
+.price{display:inline-block;font-weight:900;font-size:1.3rem;color:#00f2fe;margin:0 0 6px}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 34px}
+.btn{display:inline-block;padding:14px 24px;border-radius:14px;font-weight:800;font-size:.95rem;color:#04121a;background:linear-gradient(90deg,#00f2fe,#4facfe);text-align:center}
+.btn:hover{text-decoration:none;filter:brightness(1.1)}
+.btn2{display:inline-block;padding:13px 22px;border-radius:14px;font-weight:700;font-size:.92rem;color:#d5dbe6;border:1px solid rgba(255,255,255,.18);text-align:center}
+.btn2:hover{text-decoration:none;border-color:#7f00ff}
+h2{font-size:1.45rem;font-weight:800;color:#fff;margin:38px 0 14px;line-height:1.3}
+h2::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#00f2fe,#7f00ff);margin-right:10px}
+p{margin-bottom:14px}
+ul,ol{margin:0 0 14px;padding-left:22px}li{margin-bottom:8px}
+ol li::marker{color:#00f2fe;font-weight:800}
+.card{background:#0f172a;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:20px 22px;margin-bottom:14px}
+.card h3{font-size:1.05rem;font-weight:800;color:#fff;margin-bottom:6px}
+.card p{margin-bottom:8px;font-size:.95rem}
+.prices{background:#0f172a;border:1px solid rgba(79,172,254,.25);border-radius:18px;padding:6px 20px;margin-bottom:16px}
+.row{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.row:last-child{border-bottom:0}
+.row b{color:#00f2fe;white-space:nowrap;font-weight:800}
+.small{font-size:.88rem;color:#9aa5b8}
+details{background:#0f172a;border:1px solid rgba(255,255,255,.08);border-radius:14px;margin-bottom:10px}
+summary{cursor:pointer;padding:15px 18px;font-weight:700;color:#fff;list-style:none;position:relative;padding-right:44px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';position:absolute;right:18px;top:12px;color:#00f2fe;font-size:1.3rem;font-weight:800}
+details[open] summary::after{content:'−'}
+details p{padding:0 18px 4px;margin:0 0 14px;font-size:.95rem}
+.cta{margin-top:40px;padding:28px 22px;border-radius:22px;background:linear-gradient(140deg,#0f172a,#1a1040);border:1px solid rgba(127,0,255,.35);text-align:center}
+.cta h2{margin-top:0}.cta h2::before{display:none}
+.cta .btns{justify-content:center;margin:14px 0 0}
+.rel{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.rel a{display:block;background:#0f172a;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:16px;color:#fff;font-weight:700;font-size:.92rem}
+.rel a small{display:block;color:#00f2fe;font-weight:800;margin-top:4px}
+.rel a:hover{text-decoration:none;border-color:#4facfe}
+footer{border-top:1px solid rgba(255,255,255,.08);padding:26px 18px;text-align:center;font-size:.85rem;color:#7d879a}
+footer a{color:#9fb0cc;margin:0 8px}
+@media(max-width:700px){.rel{grid-template-columns:1fr}.top nav a{margin-left:0;margin-right:12px}.row{flex-direction:column;gap:2px}.row b{white-space:normal}main{padding-top:16px}}
+.meta{font-size:.85rem;color:#8791a3;margin-bottom:18px}.tags{font-size:.8rem;color:#00f2fe;font-weight:700;margin:-4px 0 10px}.card h3 a{color:#fff}.cases dt{font-weight:800;color:#00f2fe;margin-top:8px;font-size:.88rem}.cases dd{margin:0 0 6px;font-size:.95rem}
+</style>
+</head>
+<body>
+<header class="top"><div>
+<a class="brand" href="/apps"><img src="/icons/hertz-logo.png" alt="Hertz Electronics" width="32" height="32">Hertz Electronics</a>
+<nav><a href="/">Головна</a><a href="/apps">Усі послуги та ціни</a><a href="/portfolio">Портфоліо</a><a href="/statti/">Статті</a></nav>
+</div></header>
+<main>
+<nav class="crumbs" aria-label="Хлібні крихти"><a href="/">Головна</a><span>→</span><a href="/statti/">Статті</a><span>→</span>Як опублікувати застосунок у Google Play</nav>
+<h1>Як опублікувати застосунок у Google Play: покроково</h1>
+<p class="meta">Автор: Андрій Герц · Опубліковано 11.12.2026</p>
+<p class="lead">Публікація застосунку в Google Play — окремий етап, який нерідко забирає більше часу, ніж очікують. Потрібно зареєструвати акаунт розробника, пройти перевірку особи, зібрати застосунок у правильному форматі, заповнити декларації та, якщо акаунт новий і особистий, провести закрите тестування. У цій статті ми розписали шлях покроково. Усі вимоги нижче ми звірили з офіційною довідкою Google Play Console; правила магазину змінюються, тож перед публікацією перегляньте актуальні сторінки довідки, посилання на які наведені наприкінці.</p>
+<h2>Крок 1. Акаунт розробника Google Play</h2>
+<p>Щоб публікувати застосунки, потрібен акаунт розробника в Google Play Console. За офіційною довідкою, реєстраційний внесок становить 25 доларів США і сплачується один раз. Сплатити можна банківськими картами певних платіжних систем, а передплачені картки не приймаються.</p>
+<p>Google пропонує два типи акаунтів: особистий і організації. Тип обирають під час реєстрації, і від нього залежать вимоги, зокрема до тестування, про яке йтиметься нижче.</p>
+<h2>Крок 2. Перевірка особи</h2>
+<p>Під час створення акаунта потрібно пройти перевірку особи. Залежно від типу акаунта Google може попросити документ, що посвідчує особу, та платіжну картку, обидва на ваше юридичне ім&#x27;я. Якщо надані дані виявляться недійсними, реєстраційний внесок не повертається, тому вводьте відомості акуратно й відповідно до документів.</p>
+<p>Для особистих акаунтів довідка також вимагає, щоб власник акаунта підтвердив доступ до пристрою з Андроїдом через мобільний застосунок Play Console, перш ніж публікувати застосунок.</p>
+<h2>Крок 3. Створення застосунку в Play Console</h2>
+<p>Після входу в Play Console натискаєте «Створити застосунок», вводите назву, назву пакета та мову за замовчуванням, зазначаєте, чи це застосунок чи гра, безкоштовний він чи платний, і додаєте контактну електронну пошту для користувачів. Також треба підтвердити декларації про правила для розробників і експортні закони США та прийняти умови підпису застосунків Google Play.</p>
+<p>Зверніть увагу: назви пакетів унікальні й постійні. Після публікації змінити назву пакета не вийде, тому обирайте її обдумано ще до першого завантаження.</p>
+<h2>Крок 4. Збірка у форматі AAB</h2>
+<p>Для нових застосунків Google Play вимагає публікації у форматі Android App Bundle (AAB) — за документацією для розробників, це правило діє з серпня 2021 року. Пакет AAB містить увесь код і ресурси, а Google Play сам генерує й підписує оптимізовані APK для різних пристроїв. Вам потрібно зібрати, підписати й завантажити лише один пакет.</p>
+<p>Кожен пакет має містити значення versionCode, яке збільшується з кожним оновленням. Під час першого випуску можна налаштувати підпис застосунків Google Play: використати ключ, згенерований Google, або власний.</p>
+<h2>Крок 5. Цільовий рівень API</h2>
+<p>Завантажений пакет має відповідати вимогам до цільового рівня API. За сторінкою довідки, на момент нашої перевірки для нових застосунків і оновлень потрібен Android 16 (API 36) або вище, із терміном до 31 серпня 2026 року, з окремими вимогами для Wear OS, Android Automotive OS, Android TV та Android XR. Вимоги змінюються щороку, тому перевіряйте сторінку довідки про цільовий рівень API перед кожним випуском.</p>
+<h2>Крок 6. Декларація безпеки даних і політика конфіденційності</h2>
+<p>Усі розробники, чиї застосунки опубліковані в Google Play, мають заповнити форму безпеки даних. Це стосується і застосунків на закритому, і на відкритому тестуванні, і на виробничій доріжці; застосунки лише на внутрішньому тестуванні форму не заповнюють. У формі ви вказуєте, які дані збирає застосунок, чи передаються вони третім сторонам, для чого використовуються (функціональність, аналітика, реклама), чи шифруються під час передавання та чи можуть користувачі просити їх видалення.</p>
+<p>Важливо, що до даних, які збирає застосунок, належать і дані, що збирають сторонні бібліотеки й SDK, наприклад рекламні. Усі декларації — це ваша відповідальність: Google не перевіряє їх на достовірність. Також потрібна політика конфіденційності: навіть застосунок, що не збирає даних, має мати посилання на неї.</p>
+<h2>Крок 7. Закрите тестування для нових особистих акаунтів</h2>
+<p>Для нових особистих акаунтів, створених після 13 листопада 2023 року, діє окрема вимога: перш ніж подати заявку на доступ до виробництва, застосунок треба протестувати на закритій доріжці. За офіційною довідкою, під час подання заявки у закритому тесті мають бути не менше ніж 12 тестувальників, які залишалися підписаними безперервно протягом попередніх 14 днів. Якщо тестувальник вийшов і повернувся, відлік безперервних днів починається заново.</p>
+<p>Коли умови виконано, на панелі Play Console натискаєте «Подати заявку на виробництво» й заповнюєте форму з трьома розділами: про закрите тестування, про застосунок або гру та про готовність до виробництва. Тому тестувальників варто знайти заздалегідь — це найчастіше й затримує перший випуск.</p>
+<h2>Крок 8. Сторінка в магазині й випуск</h2>
+<p>Підготуйте опис, скриншоти, іконку та інші матеріали сторінки в магазині: вона спільна для всіх доріжок, зокрема тестових. Релізи мають статуси: чернетка (користувачам не показується), активний (показується користувачам) та архівований. Після відправлення на перевірку залишається дочекатися рішення й слідкувати за повідомленнями в Play Console.</p>
+<h2>Типові помилки</h2>
+<p>Найчастіші причини затримок: загублений ключ підпису, неправильний або недостатній цільовий рівень API, неповна декларація безпеки даних, відсутня політика конфіденційності й нестача тестувальників у закритому тесті. Розв&#x27;язати більшість із них допомагає список перевірок перед відправленням: збірка AAB, актуальний API, заповнені декларації, активне закрите тестування з потрібною кількістю учасників.</p>
+<h2>Як ми можемо допомогти</h2>
+<p>Ми самі публікували власні застосунки в Google Play, тож знаємо підводні камені. Наша послуга публікації включає оформлення сторінки, декларації та проходження перевірки й коштує 8 000 ₴. Якщо застосунку ще немає, розробимо його під ключ разом з публікацією.</p>
+<h2>Контрольний список перед відправленням</h2>
+<p>Перш ніж натиснути кнопку відправлення, пройдіться за списком: акаунт розробника створено, перевірку особи пройдено, застосунок створено в Play Console з постійною назвою пакета, зібрано підписаний пакет AAB із новим значенням versionCode, цільовий рівень API відповідає чинним вимогам, форму безпеки даних заповнено, політику конфіденційності додано, сторінку в магазині підготовлено. Для нового особистого акаунта додайте до списку виконане закрите тестування й подану заявку на доступ до виробництва.</p>
+<p>Також зберіть матеріали для сторінки заздалегідь: короткий і повний опис, іконку, скриншоти. Це економить дні, коли решта вже готова.</p>
+<h2>Що робити після публікації</h2>
+<p>Публікація — це початок. Слідкуйте за повідомленнями в Play Console, відповідайте на відгуки, виправляйте помилки й випускайте оновлення, збільшуючи versionCode. Раз на рік перевіряйте, чи не змінилися вимоги до цільового рівня API, щоб оновлення не було заблоковано. Якщо застосунок використовує рекламу чи збирає нові дані, оновлюйте й декларацію безпеки даних.</p>
+<h2>Джерела</h2>
+<p>Офіційна довідка Google Play Console: реєстраційний внесок і перевірка особи — support.google.com/googleplay/android-developer/answer/6112435; вимоги до тестування нових особистих акаунтів — answer/14151465; цільовий рівень API — answer/11926878; форма безпеки даних — answer/10787469; створення застосунку — answer/9859152. Формат AAB — developer.android.com/guide/app-bundle.</p>
+<h2>Часті запитання</h2>
+<details><summary>Скільки коштує акаунт розробника Google Play?</summary><p>За офіційною довідкою Google Play Console, реєстраційний внесок становить 25 доларів США і сплачується один раз.</p></details>
+<details><summary>Скільки тестувальників потрібно для першого випуску?</summary><p>Для нових особистих акаунтів, створених після 13 листопада 2023 року, потрібно не менше 12 тестувальників, підписаних на закритий тест безперервно протягом 14 днів, перш ніж подати заявку на доступ до виробництва.</p></details>
+<details><summary>У якому форматі завантажувати застосунок?</summary><p>Нові застосунки публікуються у форматі Android App Bundle (AAB). Google Play сам генерує оптимізовані APK з пакета.</p></details>
+<details><summary>Чи потрібна декларація безпеки даних?</summary><p>Так. Усі застосунки, опубліковані в Google Play (крім тих, що лише на внутрішньому тестуванні), мають заповнити форму безпеки даних і додати політику конфіденційності.</p></details>
+<div class="cta"><h2>Порахуємо ваш проєкт</h2><p>Опишіть задачу в калькуляторі — назвемо вартість і строк.</p><div class="btns"><a class="btn" href="https://nadiya.pp.ua/apps#calculator">Порахувати вартість</a><a class="btn2" href="/rozrobka-zastosunkiv">Розробка застосунків для Андроїда</a></div><p class="small" style="margin-top:14px"><a href="/portfolio">Портфоліо</a> · <a href="/statti/">Усі статті</a></p></div>
+</main>
+<footer><a href="/">Головна</a><a href="/apps">Розробка та застосунки</a><a href="/portfolio">Портфоліо</a><a href="/statti/">Статті</a><p style="margin:10px 0 0">Hertz Electronics</p></footer>
+</body>
+</html>
