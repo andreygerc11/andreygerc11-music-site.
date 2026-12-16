@@ -46,16 +46,19 @@
     const orig = {}, origSrc = {};
     const origH = el => hash((orig[el.dataset.hzT] || []).join('\n'));
     const srcH = el => hash(origSrc[el.dataset.hzI || el.dataset.hzG] || '');
-    const blocked = el => !!el.closest('#hzCmsBar,#hzCmsDlg,.hz-tools,[data-no-cms]');
+    const blocked = el => !!el.closest('#hzCmsBar,#hzCmsDlg,.hz-tools,[data-no-cms],.hz-shape,#hzProps,#hzBox,#hzSel,#hzGhost');
 
     function tagAll() {
         document.body.querySelectorAll('*').forEach(el => {
             if (SKIP.test(el.tagName) || blocked(el) || el.closest('.hz-block')) return;
+            yk(el);
+            if (el.children.length && ownTexts(el).length) { el.__hzHtml = el.innerHTML; el.__hzRich = richOk(el); }
             if (el.hasAttribute('data-cms') || ownTexts(el).length) {
                 el.dataset.hzT = el.getAttribute('data-cms') || 'a:' + page + ':' + hash(domPath(el));
                 if (!el.hasAttribute('data-cms')) orig[el.dataset.hzT] = ownTexts(el).map(n => n.nodeValue.replace(/\s+/g, ' ').trim());
             }
             if (el.tagName === 'IMG') { el.dataset.hzI = el.getAttribute('data-cms-img') || 'i:' + page + ':' + hash(domPath(el)); origSrc[el.dataset.hzI] = el.getAttribute('src') || ''; }
+            if (el.tagName === 'VIDEO') { el.dataset.hzI = 'i:' + page + ':' + hash(domPath(el)); origSrc[el.dataset.hzI] = el.getAttribute('src') || ''; }
             if (el.tagName === 'A') el.dataset.hzH = 'h:' + page + ':' + hash(domPath(el));
             const st = el.getAttribute('style') || '';
             if (/background(-image)?\s*:[^;]*url\(/i.test(st) || (el.tagName !== 'BODY' && /url\(/.test(getComputedStyle(el).backgroundImage) && el.offsetWidth > 60)) {
@@ -194,11 +197,13 @@
         return null;
     }
     function applyTextVal(el, p) {
+        if (p.md != null) { setMd(el, p.md); el.dataset.hzEmpty = el.textContent.trim() ? '' : '1'; return; }
         if (Array.isArray(p.seg)) setSegs(el, p.seg); else setOwnText(el, String(p.v == null ? '' : p.v));
         el.dataset.hzEmpty = ownText(el) ? '' : '1';
     }
     function applyImgVal(im, p) {
-        if (p.v || p.u) { im.src = p.u || p.v; im.removeAttribute('srcset'); const pic = im.closest('picture'); if (pic) pic.querySelectorAll('source').forEach(s => s.remove()); }
+        if ((p.v || p.u) && im.tagName === 'VIDEO') { im.src = p.u || p.v; }
+        else if (p.v || p.u) { im.src = p.u || p.v; im.removeAttribute('srcset'); const pic = im.closest('picture'); if (pic) pic.querySelectorAll('source').forEach(s => s.remove()); }
         if (p.alt != null) im.alt = p.alt;
         im.dataset.hzOff = p.hide ? '1' : '';
     }
@@ -226,6 +231,7 @@
                 marks.forEach((m, i) => { m.replaceWith(sorted[i]); });
             });
         }
+        applyStyles(); loadShapes(); drawShapes(); playBtns();
         hiddenApply();
     }
     const secState = el => content['x:' + page + ':' + el.dataset.hzSec] || '';
@@ -260,7 +266,27 @@
         body.hz-edit [data-hz-empty="1"]:empty::before{content:'(порожньо)';font-size:12px}
         body.hz-edit section,body.hz-edit header,body.hz-edit footer,body.hz-edit .hz-block,body.hz-edit .hz-fb{position:relative}
         .hz-fb>.hz-tools{display:none;top:-6px!important}.hz-fb:hover>.hz-tools{display:flex}body.hz-edit .hz-fb:hover{outline:1px dashed #20c99788}
-        body.hz-view .hz-tools{display:none}
+        body.hz-view .hz-tools,body.hz-view #hzBox,body.hz-view #hzProps{display:none}
+        body.hz-edit .hz-del{opacity:.3!important;outline:2px dashed #ef4444!important}
+        body.hz-edit .hz-shape{outline:1px dashed #3b82f688;cursor:move;touch-action:none}
+        body.hz-draw,body.hz-draw *{cursor:crosshair!important}body.hz-draw{touch-action:none}
+        #hzGhost{position:fixed;border:2px dashed #3b82f6;background:#3b82f622;z-index:2147482600;pointer-events:none}
+        #hzSel{position:fixed;pointer-events:none;border:2px solid #3b82f6;z-index:2147482500;box-sizing:border-box;display:none}
+        #hzSel i{position:absolute;pointer-events:auto;touch-action:none;width:26px;height:26px;background:#3b82f6;color:#fff;font:700 15px/26px system-ui,sans-serif;text-align:center;border-radius:6px;cursor:move;font-style:normal}
+        #hzSel .mv{left:-14px;top:-14px}#hzSel .rs{right:-14px;bottom:-14px;cursor:nwse-resize}
+        #hzBox{position:fixed;left:6px;top:50%;transform:translateY(-50%);z-index:2147483000;display:flex;flex-direction:column;gap:3px;background:#0c1512;border:1px solid #20c99766;border-radius:12px;padding:4px}
+        #hzBox button{width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:#e8fff7;font:700 18px system-ui,sans-serif;cursor:pointer;padding:0}
+        #hzBox button.on,#hzBox button:hover{background:#20c99744}
+        #hzProps{position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#0c1512;border-bottom:2px solid #3b82f6;color:#e8fff7;font:600 13px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:4px;padding:5px 8px;align-items:center;max-height:42vh;overflow:auto}
+        #hzProps .g{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-right:1px solid #ffffff22;flex-wrap:wrap}
+        #hzProps small{opacity:.6;font-weight:500;margin-right:2px}#hzProps b{color:#93c5fd;margin-right:4px}
+        #hzProps button{border:0;background:#ffffff14;color:#e8fff7;font:700 13px system-ui,sans-serif;padding:6px 8px;border-radius:6px;cursor:pointer;min-width:30px}
+        #hzProps button:hover{background:#3b82f655}#hzProps button.on{background:#3b82f6}#hzProps button.red{color:#fca5a5}#hzProps button.x{background:transparent;opacity:.6;min-width:20px;padding:4px}
+        #hzProps input[type=number]{width:58px;background:#08100d;color:#fff;border:1px solid #ffffff33;border-radius:6px;padding:5px}
+        #hzProps input[type=color]{width:34px;height:28px;padding:0;border:1px solid #ffffff33;border-radius:6px;background:none;cursor:pointer}
+        #hzProps input[type=range]{width:90px}
+        #hzProps select,#hzProps textarea{background:#08100d;color:#fff;border:1px solid #ffffff33;border-radius:6px;padding:4px;font:13px system-ui,sans-serif}
+        #hzProps textarea{width:220px;height:32px;resize:vertical}
         .hz-tools{position:absolute;top:8px;right:8px;z-index:2147482000;display:flex;flex-wrap:wrap;gap:2px;background:rgba(12,21,18,.94);border:1px solid #20c99766;border-radius:10px;padding:3px;max-width:calc(100% - 16px)}
         .hz-tools button{border:0;background:transparent;color:#e8fff7;font:600 13px system-ui,sans-serif;padding:6px 8px;border-radius:7px;cursor:pointer}
         .hz-tools button:hover{background:#20c99733}.hz-tools button.del{color:#fca5a5}
@@ -367,8 +393,9 @@
         const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept;
         inp.onchange = async () => {
             const f = inp.files[0]; if (!f) return;
-            if (f.size > 5 * 1024 * 1024) { msg('Файл завеликий (до 5 МБ)'); alert('Файл завеликий — до 5 МБ'); return; }
-            msg('Завантажую файл…');
+            const mx = /^video\//.test(f.type) ? 35 : 5;
+            if (f.size > mx * 1024 * 1024) { msg('Файл завеликий (до ' + mx + ' МБ)'); alert('Файл завеликий — до ' + mx + ' МБ. Стисніть відео або вкоротіть його.'); return; }
+            msg(mx > 5 ? 'Завантажую відео… це може тривати хвилину, не закривайте сторінку' : 'Завантажую файл…');
             try {
                 const dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
                 const r = await fetch(API + '/api/admin/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -382,18 +409,27 @@
 
     // ---- тексти, фото, посилання, фони ----
     function editText(el) {
+        if (el.parentElement && INL.test(el.tagName) && isRich(el.parentElement)) el = el.parentElement;
+        const rich = isRich(el);
         const k = el.dataset.hzT, a = el.closest('a[data-hz-h]'), g = el.closest('[data-hz-g]');
-        const isCms = el.hasAttribute('data-cms'), nodes = isCms ? [] : ownTexts(el), multi = nodes.length > 1;
+        const isCms = el.hasAttribute('data-cms'), nodes = isCms || rich ? [] : ownTexts(el), multi = nodes.length > 1;
         const segs = nodes.map(n => n.nodeValue.replace(/\s+/g, ' ').trim());
-        const cur = isCms ? el.textContent.replace(/\s+/g, ' ').trim() : ownText(el);
+        const cur = rich ? toMd(el) : isCms ? el.textContent.replace(/\s+/g, ' ').trim() : ownText(el);
         const near = n => { let s = n.nextSibling; while (s && !(s.nodeType === 1 && s.textContent.trim())) s = s.nextSibling; return s ? s.textContent.replace(/\s+/g, ' ').trim().slice(0, 30) : ''; };
         const fields = multi ? segs.map((s, i) => ({ k: 's' + i, label: 'Частина ' + (i + 1) + ' з ' + segs.length + (near(nodes[i]) ? ' (перед «' + near(nodes[i]) + '»)' : ''), type: 'area', v: s }))
-            : [{ k: 't', label: 'Текст', hint: 'Порожньо — текст зникне з сайту', type: 'area', v: cur }];
+            : [{ k: 't', label: 'Текст', hint: rich ? 'Жирний — **так**, курсив — *так*, посилання — [текст](адреса). Порожньо — рядок зникне.' : 'Порожньо — текст зникне з сайту', type: 'area', v: cur }];
         if (a) fields.push({ k: 'h', label: 'Куди веде посилання / кнопка', v: a.getAttribute('href') || '', ph: 'https://… або /contacts.html або tel:+380…' });
         if (g) fields.push({ k: 'g', label: 'Фонове фото цього блоку', type: 'img', v: (unpack(content[g.dataset.hzG]).u) || '' });
         const o0 = orig[k], canReset = !isCms && o0 && (k in content);
         dialog('✏️ Змінити текст', fields, o => {
-            if (multi) {
+            if (rich) {
+                const v = o.t.replace(/[ \t\r]*\n[ \t\r\n]*/g, '\n').replace(/[ \t]+/g, ' ').trim();
+                if (v !== cur) {
+                    const kids = [...el.querySelectorAll('[data-hz-t]')].map(x => x.dataset.hzT);
+                    setMd(el, v); kids.forEach(c => { if (c in content) mark(c, null); });
+                    mark(k, JSON.stringify({ md: v, o: origH(el) })); el.dataset.hzEmpty = el.textContent.trim() ? '' : '1';
+                }
+            } else if (multi) {
                 const arr = segs.map((s, i) => o['s' + i].replace(/\s+/g, ' ').trim());
                 if (arr.join('\n') !== segs.join('\n')) { setSegs(el, arr); el.dataset.hzEmpty = arr.some(Boolean) ? '' : '1'; mark(k, JSON.stringify({ seg: arr, o: origH(el) })); }
             } else {
@@ -406,11 +442,13 @@
             if (a && o.h.trim() !== (a.getAttribute('href') || '')) { a.setAttribute('href', o.h.trim()); mark(a.dataset.hzH, o.h.trim()); }
             if (g) setBg(g, o.g);
         }, [canReset && { label: '↩ Повернути як було', run: () => {
-            if (ownTexts(el).length === o0.length) setSegs(el, o0);
+            if (rich && el.__hzHtml != null) el.innerHTML = el.__hzHtml;
+            else if (ownTexts(el).length === o0.length) setSegs(el, o0);
             else { [...el.childNodes].filter(n => n.nodeType === 3).forEach(n => { n.nodeValue = ' '; }); setOwnText(el, o0.join(' ')); }
             el.dataset.hzEmpty = ''; el.style.display = '';
             mark(k, null);
-        } }]);
+        } }, { label: '🗑 Прибрати цей елемент повністю', red: true, run: () => delEl(el, true) },
+        el.parentElement && el.parentElement !== document.body && !topSections().includes(el) && { label: '🗑 Прибрати разом з блоком навколо', red: true, run: () => delEl(el.parentElement, true) }]);
     }
     function setBg(g, u) {
         const k = g.dataset.hzG, old = unpack(content[k]).u || '';
@@ -578,6 +616,278 @@
         if (nb > 0 && el.getBoundingClientRect().top + scrollY < nb + 10) t.style.top = (nb + 8) + 'px';
     }
 
+    const INL = /^(B|STRONG|EM|I|U|SPAN|BR|SMALL|MARK)$/;
+    const isIcon = n => n.nodeType === 1 && /(^|\s)fa[a-z-]*/.test(n.getAttribute('class') || '') && !n.textContent.trim();
+    function richOk(el) {
+        if (el.hasAttribute('data-cms') || !ownTexts(el).length) return false;
+        const kids = [...el.children];
+        return kids.some(k => !isIcon(k)) && kids.every(k => isIcon(k) || (INL.test(k.tagName) && !k.children.length && !(k.getAttribute('class') || '').trim()));
+    }
+    const isRich = el => !!el.dataset.hzT && !el.hasAttribute('data-cms') && (el.__hzRich || unpack(content[el.dataset.hzT]).md != null);
+    function toMd(el) {
+        let s = '';
+        el.childNodes.forEach(n => {
+            if (n.nodeType === 3) s += n.nodeValue;
+            else if (n.nodeType === 1 && !isIcon(n)) {
+                const t = n.textContent;
+                if (n.tagName === 'BR') s += '\n'; else if (/^(B|STRONG)$/.test(n.tagName)) s += '**' + t + '**'; else if (/^(EM|I)$/.test(n.tagName)) s += '*' + t + '*'; else s += t;
+            }
+        });
+        return s.replace(/[ \t\r\n]*\n[ \t\r\n]*/g, '\n').replace(/[ \t]+/g, ' ').trim();
+    }
+    function setMd(el, md) {
+        [...el.childNodes].forEach(n => { if (!isIcon(n)) n.remove(); });
+        const sp = document.createElement('span');
+        sp.innerHTML = String(md).split('\n').map(inline).join('<br>');
+        [...sp.childNodes].forEach(n => el.appendChild(n));
+    }
+
+    const yMap = new Map();
+    function yk(el) { if (!el.__hzy) { el.__hzy = 'y:' + page + ':' + hash(domPath(el)); yMap.set(el.__hzy, el); } return el.__hzy; }
+    const S = k => { try { const o = content[k] ? JSON.parse(content[k]) : {}; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+    const PROPS = {
+        ff: v => ['font-family', v], fs: v => ['font-size', v + 'px'], c: v => ['color', v], b: v => ['font-weight', v ? '700' : '400'],
+        i: v => ['font-style', v ? 'italic' : 'normal'], u: v => ['text-decoration', v ? 'underline' : 'none'], al: v => ['text-align', v],
+        lh: v => ['line-height', String(v)], ls: v => ['letter-spacing', v + 'px'], bg: v => ['background-color', v], op: v => ['opacity', String(v)],
+        r: v => ['border-radius', v + 'px'], p: v => ['padding', v + 'px'], bw: (v, s) => ['border', v + 'px solid ' + (s.bc || '#20c997')],
+        sh: v => ['box-shadow', v ? '0 12px 32px rgba(0,0,0,.45)' : 'none'], w: v => ['width', v + 'px'], z: v => ['z-index', String(v)]
+    };
+    function styEl(el, s) {
+        const st = el.style, o = el.__hzO || (el.__hzO = {});
+        (el.__hzP || []).forEach(p => { st.removeProperty(p); if (o[p]) st.setProperty(p, o[p]); });
+        const set = [];
+        const put = (p, v) => { if (!(p in o)) o[p] = st.getPropertyValue(p); st.setProperty(p, v, 'important'); set.push(p); };
+        Object.keys(PROPS).forEach(k => { if (s[k] != null && s[k] !== '') { const pv2 = PROPS[k](s[k], s); put(pv2[0], pv2[1]); } });
+        if (s.w) put('max-width', '100%');
+        if (s.x || s.y) put('translate', (s.x || 0) + 'px ' + (s.y || 0) + 'px');
+        if (s.z && getComputedStyle(el).position === 'static') put('position', 'relative');
+        if (s.del && !editing) put('display', 'none');
+        el.__hzP = set;
+        el.classList.toggle('hz-del', !!s.del);
+    }
+    function applyStyles() { yMap.forEach((el, k) => { if (el.__hzP || k in content) styEl(el, S(k)); }); }
+
+    let shapes = [];
+    const rnd = v => Math.round(v * 100) / 100;
+    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    function loadShapes() { shapes = J('f:' + page, []); if (!Array.isArray(shapes)) shapes = []; }
+    function drawShapes() {
+        document.querySelectorAll('.hz-shape').forEach(x => x.remove());
+        shapes.forEach(s => {
+            const host = document.querySelector('[data-hz-sec="' + s.sec + '"]'); if (!host) return;
+            if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+            const d = document.createElement('div'); d.className = 'hz-shape'; d.dataset.id = s.id;
+            d.style.cssText = 'position:absolute;box-sizing:border-box;left:' + s.x + '%;top:' + s.y + '%;width:' + s.w + '%;height:' + s.h + '%;z-index:' + (s.z || 5) + ';opacity:' + (s.op == null ? 1 : s.op) + ';transform:rotate(' + (s.rot || 0) + 'deg);pointer-events:' + (editing && !preview ? 'auto' : 'none') + ';' + (s.shd ? 'box-shadow:0 12px 32px rgba(0,0,0,.45);' : '');
+            if (s.t === 'vid') { d.style.background = '#000'; d.style.borderRadius = (+s.r || 0) + 'px'; d.style.overflow = 'hidden'; if (!editing || preview) d.style.pointerEvents = 'auto'; d.innerHTML = '<video controls playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain;display:block;background:#000' + (editing && !preview ? ';pointer-events:none' : '') + '" src="' + esc(pv[s.vid] || s.vid || '') + '"></video>'; }
+            else if (s.t === 'line') d.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;overflow:visible;display:block"><line x1="0" y1="' + (s.up ? 100 : 0) + '" x2="100" y2="' + (s.up ? 0 : 100) + '" stroke="' + esc(s.sc || '#20c997') + '" stroke-width="' + (+s.sw || 3) + '" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>';
+            else {
+                d.style.background = s.fill || 'transparent';
+                if (+s.sw) d.style.border = (+s.sw) + 'px solid ' + (s.sc || '#20c997');
+                d.style.borderRadius = s.t === 'ell' ? '50%' : (+s.r || 0) + 'px';
+                if (s.img) { d.style.backgroundImage = 'url("' + String(pv[s.img] || s.img).replace(/"/g, '%22') + '")'; d.style.backgroundSize = s.fit || 'cover'; d.style.backgroundPosition = 'center'; d.style.backgroundRepeat = 'no-repeat'; }
+                if (s.txt) d.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:' + ({ left: 'flex-start', right: 'flex-end' }[s.al] || 'center') + ';text-align:' + esc(s.al || 'center') + ';padding:6px;box-sizing:border-box;font-size:' + (+s.fs || 20) + 'px;color:' + esc(s.c || '#ffffff') + ';font-weight:' + (s.b ? 700 : 400) + ';font-style:' + (s.i ? 'italic' : 'normal') + ';font-family:' + esc(s.ff || 'inherit') + ';overflow:hidden;line-height:1.25;overflow-wrap:anywhere">' + String(s.txt).split('\n').map(inline).join('<br>') + '</div>';
+            }
+            host.appendChild(d);
+        });
+    }
+
+    function playBtns() {
+        if (editing) return;
+        if (!document.getElementById('hzPlayCss')) { const st = document.createElement('style'); st.id = 'hzPlayCss'; st.textContent = '.hz-vw{position:relative}.hz-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:78px;height:78px;border-radius:50%;border:3px solid #fff;background:rgba(32,201,151,.85);color:#fff;cursor:pointer;z-index:3;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:hzPulse 1.8s infinite;padding:0}.hz-play svg{width:34px;height:34px;margin-left:6px;fill:#fff}.hz-play span{position:absolute;top:100%;margin-top:10px;white-space:nowrap;font:700 14px system-ui,sans-serif;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:12px}@keyframes hzPulse{0%{box-shadow:0 0 0 0 rgba(32,201,151,.7)}70%{box-shadow:0 0 0 18px rgba(32,201,151,0)}100%{box-shadow:0 0 0 0 rgba(32,201,151,0)}}'; document.head.appendChild(st); }
+        document.querySelectorAll('video[controls]:not([autoplay])').forEach(v => {
+            if (v.__hzPb || !v.parentElement) return; v.__hzPb = 1;
+            const host = v.parentElement; if (getComputedStyle(host).position === 'static') host.classList.add('hz-vw');
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'hz-play'; b.setAttribute('aria-label', 'Дивитись відео');
+            b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg><span>Дивитись відео</span>';
+            const pos = () => { b.style.left = (v.offsetLeft + v.offsetWidth / 2) + 'px'; b.style.top = (v.offsetTop + v.offsetHeight / 2) + 'px'; };
+            pos(); if (window.ResizeObserver) new ResizeObserver(pos).observe(v); v.addEventListener('loadedmetadata', pos);
+            b.onclick = e => { e.preventDefault(); e.stopPropagation(); v.play().catch(() => {}); };
+            v.addEventListener('play', () => b.style.display = 'none');
+            v.addEventListener('ended', () => b.style.display = '');
+            host.appendChild(b);
+        });
+    }
+    let sel = null, selStyle = {}, tool = 'sel', drewAt = 0, openEditor = null;
+    const hist = [];
+    function snap(k) { hist.push([k, k in content ? content[k] : undefined]); if (hist.length > 200) hist.shift(); }
+    function refresh(k) { if (k.indexOf('f:') === 0) { loadShapes(); drawShapes(); } else if (k.indexOf('y:') === 0) { const el = yMap.get(k); if (el) styEl(el, S(k)); } }
+    function undo() { const h = hist.pop(); if (!h) { msg('Нема кроків, які можна скасувати'); return; } mark(h[0], h[1] === undefined ? null : h[1]); refresh(h[0]); if (sel && sel.id && !shapes.some(s => s.id === sel.id)) sel = null; props(); msg('↶ Крок скасовано'); }
+    const selEl = () => !sel ? null : (sel.el || document.querySelector('.hz-shape[data-id="' + sel.id + '"]'));
+    const shp = () => sel && sel.id ? shapes.find(s => s.id === sel.id) : null;
+    function select(s) { sel = s; props(); }
+    function commitEl(el) { const k = yk(el), c = Object.assign({}, selStyle); snap(k); mark(k, Object.keys(c).length ? JSON.stringify(c) : null); }
+    function commitShapes() { const k = 'f:' + page; snap(k); mark(k, shapes.length ? JSON.stringify(shapes) : null); }
+    function delEl(el, on) { const k = yk(el), s = S(k); if (on) s.del = 1; else delete s.del; snap(k); mark(k, Object.keys(s).length ? JSON.stringify(s) : null); styEl(el, s); msg(on ? '🗑 Прибрано. Відвідувачі його не побачать після «Зберегти». Повернути — виберіть його й «↩ Повернути».' : '↩ Повернуто'); }
+    function delSel() {
+        const sh = shp();
+        if (sh) { shapes = shapes.filter(x => x !== sh); commitShapes(); drawShapes(); select(null); return; }
+        const el = selEl(); if (el) { delEl(el, !S(yk(el)).del); props(); }
+    }
+    function dupShape() { const s = shp(); if (!s) return; const n = Object.assign({}, s, { id: newId(), x: rnd(s.x + 2), y: rnd(s.y + 2) }); shapes.push(n); commitShapes(); drawShapes(); select({ id: n.id }); }
+    function nudge(dx, dy) {
+        const sh = shp(), el = selEl(); if (!el) return;
+        if (sh) { const hr = el.parentElement.getBoundingClientRect(); sh.x = rnd(sh.x + dx / hr.width * 100); sh.y = rnd(sh.y + dy / hr.height * 100); drawShapes(); commitShapes(); }
+        else { selStyle.x = (selStyle.x || 0) + dx; selStyle.y = (selStyle.y || 0) + dy; if (!selStyle.x) delete selStyle.x; if (!selStyle.y) delete selStyle.y; styEl(el, selStyle); commitEl(el); }
+    }
+    function pickEl(t) {
+        if (!t || t.nodeType !== 1 || t === document.body || t === document.documentElement || blocked(t) || t.closest('.hz-block')) return null;
+        const svg = t.closest('svg'); if (svg && svg.parentElement) t = svg.parentElement;
+        const p = t.parentElement;
+        if (p && p !== document.body && (isIcon(t) || (INL.test(t.tagName) && isRich(p)))) return p;
+        return t;
+    }
+    function dragStart(e, mode) {
+        const el = selEl(); if (!el) return;
+        e.preventDefault(); e.stopPropagation();
+        const sh = shp(), x0 = e.clientX, y0 = e.clientY;
+        const st = sh ? Object.assign({}, sh) : Object.assign({}, selStyle), hr = sh ? el.parentElement.getBoundingClientRect() : null, w0 = el.getBoundingClientRect().width;
+        let movedAny = false;
+        const mv = ev => {
+            const dx = ev.clientX - x0, dy = ev.clientY - y0; if (Math.abs(dx) + Math.abs(dy) > 2) movedAny = true; if (!movedAny) return;
+            if (sh) {
+                if (mode === 'mv') { sh.x = rnd(st.x + dx / hr.width * 100); sh.y = rnd(st.y + dy / hr.height * 100); }
+                else { sh.w = Math.max(1, rnd(st.w + dx / hr.width * 100)); sh.h = Math.max(0.3, rnd(st.h + dy / hr.height * 100)); }
+                drawShapes();
+            } else {
+                if (mode === 'mv') { selStyle.x = Math.round((st.x || 0) + dx); selStyle.y = Math.round((st.y || 0) + dy); }
+                else selStyle.w = Math.max(20, Math.round(w0 + dx));
+                styEl(el, selStyle);
+            }
+        };
+        const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (!movedAny) return; drewAt = Date.now(); if (sh) commitShapes(); else commitEl(el); props(); };
+        addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    }
+    function drawStart(e) {
+        const sec = topSections().find(s => s.contains(e.target) && s.style.display !== 'none');
+        if (!sec) { msg('Малюйте всередині розділу сторінки (не на панелях).'); return; }
+        e.preventDefault(); e.stopPropagation();
+        const t = tool, hr = sec.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+        let x1 = x0, y1 = y0;
+        const g = document.createElement('div'); g.id = 'hzGhost'; document.body.appendChild(g);
+        const mv = ev => { x1 = ev.clientX; y1 = ev.clientY; Object.assign(g.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', borderRadius: t === 'ell' ? '50%' : '0' }); };
+        const up = () => {
+            removeEventListener('pointermove', mv); removeEventListener('pointerup', up); g.remove(); drewAt = Date.now();
+            let L = Math.min(x0, x1), T = Math.min(y0, y1), W = Math.abs(x1 - x0), H = Math.abs(y1 - y0);
+            if (W < 8 && H < 8) { W = t === 'text' ? 260 : 160; H = t === 'line' ? 2 : (t === 'text' ? 60 : 100); }
+            if (t === 'line') { W = Math.max(W, 2); H = Math.max(H, 2); }
+            const s = { id: newId(), sec: sec.dataset.hzSec, t: t, x: rnd((L - hr.left) / hr.width * 100), y: rnd((T - hr.top) / hr.height * 100), w: rnd(W / hr.width * 100), h: rnd(H / hr.height * 100), z: 5 };
+            if (t === 'rect' || t === 'ell') s.fill = '#20c997';
+            if (t === 'line') { s.sc = '#20c997'; s.sw = 3; if ((x1 - x0) * (y1 - y0) < 0) s.up = 1; }
+            if (t === 'text') { s.txt = 'Ваш текст'; s.fs = 24; s.c = '#ffffff'; }
+            const fin = () => { shapes.push(s); commitShapes(); drawShapes(); setTool('sel'); select({ id: s.id }); msg('Намальовано. Тягніть фігуру, щоб посунути; ⤡ — розмір; вгорі — колір, рамка, текст. Не забудьте «Зберегти».'); };
+            if (t === 'vid') { if (W < 200) { W = 360; H = 203; s.w = rnd(W / hr.width * 100); s.h = rnd(H / hr.height * 100); } uploadFile('video/mp4,video/webm,video/quicktime', url => { s.vid = url; fin(); }, 'video_' + page); }
+            else if (t === 'img') uploadFile('image/*', url => { s.img = url; fin(); }, 'shape_' + page); else fin();
+        };
+        addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    }
+    function setTool(t) {
+        tool = t;
+        document.querySelectorAll('#hzBox button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+        document.body.classList.toggle('hz-draw', t !== 'sel');
+        if (t !== 'sel') { select(null); msg('Протягніть мишею (або пальцем) у потрібному місці сторінки, щоб намалювати. Esc — скасувати.'); }
+    }
+    const FONTS = [['', 'Шрифт сайту'], ['Montserrat,sans-serif', 'Montserrat'], ['Arial,sans-serif', 'Arial'], ['"Segoe UI",sans-serif', 'Segoe UI'], ['Georgia,serif', 'Georgia'], ['"Times New Roman",serif', 'Times'], ['"Courier New",monospace', 'Courier'], ['Impact,sans-serif', 'Impact'], ['"Comic Sans MS",cursive', 'Comic Sans']];
+    function props() {
+        let p = document.getElementById('hzProps');
+        const el = selEl();
+        if (!sel || !el || !editing) { if (p) p.remove(); sel = el ? sel : null; return; }
+        if (!p) { p = document.createElement('div'); p.id = 'hzProps'; document.body.appendChild(p); }
+        p.innerHTML = '';
+        const sh = shp();
+        if (!sh) selStyle = S(yk(el));
+        const o = sh || selStyle;
+        const fin = () => { if (sh) commitShapes(); else commitEl(el); };
+        const live = () => { if (sh) drawShapes(); else styEl(el, selStyle); };
+        const setv = (k, v, final) => { if (v === '' || v == null || v === false) delete o[k]; else o[k] = v; live(); if (final) fin(); };
+        const grp = t => { const g = document.createElement('span'); g.className = 'g'; if (t) g.innerHTML = '<small>' + esc(t) + '</small>'; p.appendChild(g); return g; };
+        const bt = (g, t, title, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = title; if (cls) b.className = cls; b.onclick = fn; g.appendChild(b); return b; };
+        const inp = (g, type, k, title, a) => {
+            const i = document.createElement('input'); i.type = type; i.title = title; Object.assign(i, a || {});
+            const v = o[k] != null ? o[k] : (a && a.def != null ? a.def : '');
+            i.value = type === 'color' ? (/^#[0-9a-f]{6}$/i.test(v) ? v : (a && a.def) || '#ffffff') : v;
+            const val = () => type === 'color' ? i.value : (i.value === '' ? '' : +i.value);
+            i.oninput = () => setv(k, val(), false); i.onchange = () => setv(k, val(), true);
+            g.appendChild(i); return i;
+        };
+        const col = (g, k, title, def) => { inp(g, 'color', k, title, { def: def }); bt(g, '✕', 'Без кольору', () => { setv(k, '', true); props(); }, 'x'); };
+        const tog = (g, k, t, title) => bt(g, t, title, () => { setv(k, o[k] ? '' : 1, true); props(); }, o[k] ? 'on' : '');
+        const cs = getComputedStyle(sh ? (el.firstElementChild || el) : el);
+        const names = { rect: '▭ Прямокутник', ell: '◯ Еліпс', line: '╱ Лінія', text: 'T Напис', img: '🖼 Фото', vid: '🎬 Відео' };
+        const name = sh ? names[sh.t] : (el.tagName === 'VIDEO' ? '🎬 Відео' : el.tagName === 'IMG' ? '🖼 Фото' : /^(A|BUTTON)$/.test(el.tagName) ? '🔗 Кнопка' : /^H\d$/.test(el.tagName) ? '🔠 Заголовок' : ownText(el) ? '📝 Текст' : '▦ Блок');
+        const g0 = grp(); g0.insertAdjacentHTML('beforeend', '<b>' + name + '</b>');
+        if (!sh && el.matches('[data-hz-t],img[data-hz-i],a[data-hz-h],[data-hz-g],[data-team-avatar],[data-team-diploma]') && openEditor) bt(g0, '✏️ Змінити', 'Змінити текст, фото чи посилання (або двічі клацніть)', () => openEditor(el), 'on');
+        if (!sh && el.parentElement && el.parentElement !== document.body && !blocked(el.parentElement)) bt(g0, '⬆ Більший блок', 'Вибрати блок, у якому лежить цей елемент', () => select({ el: el.parentElement }));
+        if (sh && sh.t === 'vid') bt(g0, '🎬 Інше відео', 'Замінити файл відео', () => uploadFile('video/mp4,video/webm,video/quicktime', url => { sh.vid = url; drawShapes(); commitShapes(); }, 'video_' + page), 'on');
+        if (!sh && el.tagName === 'VIDEO') bt(g0, '🎬 Інше відео', 'Замінити файл відео', () => uploadFile('video/mp4,video/webm,video/quicktime', url => { const k = el.dataset.hzI; snap(k); el.src = pv[url] || url; mark(k, JSON.stringify({ u: url, o: srcH(el) })); }, 'video_' + page), 'on');
+        const hasText = sh ? (sh.t !== 'line' && sh.t !== 'img' && sh.t !== 'vid') || !!sh.txt : !!el.textContent.trim();
+        if (sh && sh.t !== 'line' && sh.t !== 'vid') {
+            const g = grp('Текст'); const ta = document.createElement('textarea'); ta.value = sh.txt || ''; ta.placeholder = 'напишіть тут…';
+            ta.oninput = () => setv('txt', ta.value, false); ta.onchange = () => { setv('txt', ta.value, true); props(); }; g.appendChild(ta);
+        }
+        if (hasText) {
+            const g = grp('Шрифт');
+            const s = document.createElement('select'); s.innerHTML = FONTS.map(f => '<option value="' + esc(f[0]) + '">' + esc(f[1]) + '</option>').join(''); s.value = o.ff || ''; s.onchange = () => setv('ff', s.value, true); g.appendChild(s);
+            bt(g, 'A−', 'Менший шрифт', () => { setv('fs', Math.max(6, (o.fs || parseInt(cs.fontSize) || 16) - 2), true); props(); });
+            inp(g, 'number', 'fs', 'Розмір шрифту (пікселі)', { min: 6, max: 200, def: o.fs || parseInt(cs.fontSize) || '' });
+            bt(g, 'A+', 'Більший шрифт', () => { setv('fs', Math.min(200, (o.fs || parseInt(cs.fontSize) || 16) + 2), true); props(); });
+            col(g, 'c', 'Колір тексту', '#ffffff');
+            tog(g, 'b', 'Ж', 'Жирний'); tog(g, 'i', 'К', 'Курсив'); if (!sh) tog(g, 'u', 'П', 'Підкреслений');
+            [['left', '⯇', 'Ліворуч'], ['center', '≡', 'По центру'], ['right', '⯈', 'Праворуч']].concat(sh ? [] : [['justify', '☰', 'По ширині']]).forEach(a => bt(g, a[1], a[2], () => { setv('al', o.al === a[0] ? '' : a[0], true); props(); }, o.al === a[0] ? 'on' : ''));
+        }
+        if (!sh || (sh.t !== 'line' && sh.t !== 'vid')) { const g = grp('Заливка'); col(g, sh ? 'fill' : 'bg', 'Колір заливки', '#20c997'); if (sh) bt(g, '🖼', 'Фото всередині фігури', () => uploadFile('image/*', url => { sh.img = url; drawShapes(); commitShapes(); }, 'shape_' + page)); if (sh && sh.img) bt(g, sh.fit === 'contain' ? 'Вмістити' : 'Заповнити', 'Як вписати фото', () => { setv('fit', sh.fit === 'contain' ? '' : 'contain', true); props(); }); if (sh && sh.img) bt(g, '✕🖼', 'Прибрати фото', () => { setv('img', '', true); props(); }, 'x'); }
+        { const g = grp(sh && sh.t === 'line' ? 'Лінія' : 'Обведення'); inp(g, 'number', sh ? 'sw' : 'bw', 'Товщина (пікселі)', { min: 0, max: 40, def: 0 }); col(g, sh ? 'sc' : 'bc', 'Колір обведення', '#20c997'); if (sh && sh.t === 'line') bt(g, '⇅', 'Змінити нахил лінії', () => { setv('up', sh.up ? '' : 1, true); props(); }); }
+        { const g = grp('Прозорість'); inp(g, 'range', 'op', 'Прозорість', { min: 0.05, max: 1, step: 0.05, def: 1 }); }
+        if (!sh || sh.t === 'rect' || sh.t === 'text' || sh.t === 'img' || sh.t === 'vid') { const g = grp('Кути'); inp(g, 'range', 'r', 'Закруглення кутів', { min: 0, max: 80, def: 0 }); }
+        if (!sh) { const g = grp('Відступи'); inp(g, 'range', 'p', 'Внутрішні відступи', { min: 0, max: 100, def: 0 }); }
+        if (sh) { const g = grp('Поворот'); inp(g, 'range', 'rot', 'Поворот (градуси)', { min: -180, max: 180, def: 0 }); }
+        { const g = grp(); tog(g, sh ? 'shd' : 'sh', '◪ Тінь', 'Тінь'); }
+        if (!sh) { const g = grp('Ширина'); inp(g, 'number', 'w', 'Ширина (пікселі)', { min: 20, max: 3000, def: '' }); bt(g, 'Авто', 'Ширина як була', () => { setv('w', '', true); props(); }); }
+        { const g = grp('Шар'); bt(g, '⤒', 'На передній план', () => { setv('z', (+o.z || (sh ? 5 : 0)) + 1, true); props(); }); bt(g, '⤓', 'Назад', () => { setv('z', (+o.z || (sh ? 5 : 0)) - 1, true); props(); }); }
+        const ge = grp();
+        if (!sh && (o.x || o.y)) bt(ge, '⌖ На місце', 'Повернути на початкове місце', () => { delete o.x; delete o.y; live(); fin(); props(); });
+        if (sh) bt(ge, '⧉ Копія', 'Копія фігури (Ctrl+D)', dupShape);
+        if (!sh && Object.keys(o).some(k => k !== 'del')) bt(ge, '♻ Скинути вигляд', 'Прибрати всі зміни вигляду цього елемента', () => { Object.keys(o).forEach(k => { if (k !== 'del') delete o[k]; }); live(); fin(); props(); });
+        if (!sh && o.del) bt(ge, '↩ Повернути', 'Знову показати відвідувачам', () => { delEl(el, false); props(); }, 'on');
+        else bt(ge, '🗑 Видалити', sh ? 'Видалити фігуру (Delete)' : 'Прибрати цей елемент з сайту повністю (Delete)', delSel, 'red');
+        bt(ge, '✕', 'Зняти вибір (Esc)', () => select(null), 'x');
+    }
+    function selLoop() {
+        const o = document.getElementById('hzSel'); if (!o) return;
+        const el = selEl();
+        if (!el || preview || !el.isConnected) o.style.display = 'none';
+        else { const r = el.getBoundingClientRect(); o.style.cssText = 'display:block;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px'; }
+        requestAnimationFrame(selLoop);
+    }
+    function drawTools() {
+        const b = document.createElement('div'); b.id = 'hzBox';
+        [['sel', '↖', 'Вибір: клік — вибрати, двічі — змінити текст, ✥ — посунути'], ['rect', '▭', 'Прямокутник: протягніть мишею'], ['ell', '◯', 'Еліпс / коло'], ['line', '╱', 'Лінія'], ['text', 'T', 'Напис'], ['img', '🖼', 'Фото'], ['vid', '🎬', 'Відео: протягніть рамку й виберіть файл (до 35 МБ)']].forEach(a => { const x = document.createElement('button'); x.type = 'button'; x.dataset.t = a[0]; x.textContent = a[1]; x.title = a[2]; x.onclick = () => setTool(tool === a[0] ? 'sel' : a[0]); b.appendChild(x); });
+        const u = document.createElement('button'); u.type = 'button'; u.textContent = '↶'; u.title = 'Крок назад (Ctrl+Z)'; u.onclick = undo; b.appendChild(u);
+        document.body.appendChild(b);
+        const o = document.createElement('div'); o.id = 'hzSel'; o.innerHTML = '<i class="mv" title="Тягніть — посунути">✥</i><i class="rs" title="Тягніть — змінити розмір">⤡</i>'; document.body.appendChild(o);
+        o.querySelector('.mv').addEventListener('pointerdown', e => dragStart(e, 'mv'));
+        o.querySelector('.rs').addEventListener('pointerdown', e => dragStart(e, 'rs'));
+        setTool('sel');
+        requestAnimationFrame(selLoop);
+        document.addEventListener('pointerdown', e => {
+            if (!editing || preview || e.button > 0 || e.target.closest('#hzCmsBar,#hzCmsDlg,#hzProps,#hzBox,#hzSel,.hz-tools')) return;
+            if (tool !== 'sel') return drawStart(e);
+            const sh = e.target.closest('.hz-shape');
+            if (sh) { select({ id: sh.dataset.id }); dragStart(e, 'mv'); }
+        }, true);
+        document.addEventListener('keydown', e => {
+            if (!editing || preview || document.getElementById('hzCmsDlg')) return;
+            const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+            if (typing) return;
+            if ((e.ctrlKey || e.metaKey) && /^[zZяЯ]$/.test(e.key)) { e.preventDefault(); undo(); return; }
+            if (e.key === 'Escape') { if (tool !== 'sel') setTool('sel'); else select(null); return; }
+            if (!sel) return;
+            if (e.key === 'Delete') { e.preventDefault(); delSel(); return; }
+            if ((e.ctrlKey || e.metaKey) && /^[dDвВ]$/.test(e.key) && shp()) { e.preventDefault(); dupShape(); return; }
+            const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+            if (d) { e.preventDefault(); const n = e.shiftKey ? 10 : 1; nudge(d[0] * n, d[1] * n); }
+        });
+    }
+
     async function save() {
         if (!Object.keys(changed).length) { msg('Немає змін'); return; }
         const sb = document.getElementById('hzSave'); sb.disabled = true;
@@ -594,7 +904,7 @@
             const r = await fetch(API + '/api/admin/site-content', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ staffToken: creds.staffToken, content: all }) });
             const j = await r.json().catch(() => ({}));
-            if (r.ok && j.success) { content = all; Object.keys(changed).forEach(k => delete changed[k]); sb.textContent = '💾 Зберегти (0)'; sb.classList.remove('dirty'); msg('✅ Збережено — зміни вже на сайті'); }
+            if (r.ok && j.success) { content = all; try { localStorage.setItem('hz_sc', JSON.stringify(all)); } catch (e) {} Object.keys(changed).forEach(k => delete changed[k]); sb.textContent = '💾 Зберегти (0)'; sb.classList.remove('dirty'); msg('✅ Збережено — зміни вже на сайті'); }
             else if (r.status === 403) msg('Сесія закінчилась — вийдіть і увійдіть у кабінет знову, потім «Зберегти». Зміни на цій сторінці не втрачено.');
             else msg(j.error || 'Не вдалося зберегти');
         } catch (e) { msg('Немає зв’язку із сервером — спробуйте ще раз. Зміни не втрачено.'); }
@@ -623,14 +933,20 @@
         document.getElementById('hzAdd').onclick = () => addBlock('');
         document.getElementById('hzSeo').onclick = editSeo;
         document.getElementById('hzRestore').onclick = restoreDialog;
-        document.getElementById('hzView').onclick = e => { preview = !preview; e.currentTarget.classList.toggle('on', preview); document.body.classList.toggle('hz-view', preview); msg(preview ? 'Режим перегляду: меню й кнопки працюють як на сайті. Натисніть «👆 Перегляд» ще раз, щоб редагувати.' : 'Режим редагування.'); };
+        document.getElementById('hzView').onclick = e => { preview = !preview; e.currentTarget.classList.toggle('on', preview); document.body.classList.toggle('hz-view', preview); drawShapes(); props(); msg(preview ? 'Режим перегляду: меню й кнопки працюють як на сайті. Натисніть «👆 Перегляд» ще раз, щоб редагувати.' : 'Режим редагування.'); };
         document.getElementById('hzUndo').onclick = () => { if (!Object.keys(changed).length) { msg('Немає незбережених змін'); return; } if (!confirm('Відкинути всі незбережені зміни на цій сторінці?')) return; Object.keys(changed).forEach(k => delete changed[k]); location.reload(); };
         document.getElementById('hzExit').onclick = () => { if (Object.keys(changed).length && !confirm('Є незбережені зміни. Вийти без збереження?')) return; Object.keys(changed).forEach(k => delete changed[k]); history.replaceState(null, '', location.pathname + location.search); location.reload(); };
         document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'ы' || e.key === 'і') && !document.getElementById('hzCmsDlg')) { e.preventDefault(); save(); } });
         document.addEventListener('click', e => {
             if (blocked(e.target) || preview) return;
+            if (tool !== 'sel' || Date.now() - drewAt < 400) { e.preventDefault(); e.stopPropagation(); return; }
             const blk = e.target.closest('.hz-block');
             if (blk) { e.preventDefault(); e.stopPropagation(); editBlock(blk); return; }
+            if (e.detail < 2) { const t = pickEl(e.target); if (t) { e.preventDefault(); e.stopPropagation(); select({ el: t }); msg('Вибрано. Вгорі — шрифт, колір, заливка, рамка, тінь, шар, 🗑. ✥ — посунути, ⤡ — ширина. Двічі клацніть — змінити текст.'); return; } }
+            legacy(e);
+        }, true);
+        openEditor = el => legacy({ target: el, clientX: 0, clientY: 0, preventDefault() {}, stopPropagation() {} });
+        function legacy(e) {
             const av = e.target.closest('[data-team-avatar]'), dip = e.target.closest('[data-team-diploma]');
             if (av || dip) {
                 e.preventDefault(); e.stopPropagation();
@@ -652,17 +968,14 @@
             if (g) { e.preventDefault(); e.stopPropagation(); return dialog('🖼 Фонове фото', [{ k: 'g', label: 'Фото', type: 'img', v: unpack(content[g.dataset.hzG]).u || '' }], o => setBg(g, o.g)); }
             const any = e.target.closest('a,button');
             if (any) { e.preventDefault(); e.stopPropagation(); msg('Цей вміст підтягується автоматично (новини, відгуки, списки) — він змінюється у відповідному розділі кабінету. Щоб натиснути як відвідувач — «👆 Перегляд».'); }
-        }, true);
+        }
+        drawTools(); applyStyles(); drawShapes();
         window.addEventListener('beforeunload', e => { if (Object.keys(changed).length) { e.preventDefault(); e.returnValue = ''; } });
         hiddenApply();
         if (moved.length) { moved.forEach(([from, to]) => { if (content[from] != null) { const v = content[from]; mark(from, null); mark(to, v); } }); msg('Сторінка змінилась після останнього редагування — ваші тексти перенесено на правильні місця. Натисніть «Зберегти».'); }
     }
 
-    async function boot() {
-        tagAll();
-        blockCss();
-        try { const r = await fetch(API + '/api/site-content', { cache: 'no-store' }); if (r.ok) content = await r.json(); } catch (e) {}
-        if (!content || typeof content !== 'object') content = {};
+    function applyEverything() {
         applyTheme(J('theme', null));
         if (isP) {
             const pg = (J('pages', []) || []).find(x => x.slug === slug);
@@ -672,6 +985,19 @@
         }
         applyAll();
         applyMeta();
+    }
+    async function boot() {
+        tagAll();
+        blockCss();
+        let cached = null;
+        if (!wantEdit) try { cached = localStorage.getItem('hz_sc'); if (cached) { content = JSON.parse(cached) || {}; applyEverything(); } } catch (e) { cached = null; }
+        let fresh = null;
+        try { const r = await fetch(API + '/api/site-content', { cache: 'no-store' }); if (r.ok) fresh = await r.json(); } catch (e) {}
+        if (fresh && typeof fresh === 'object' && !Array.isArray(fresh)) {
+            const str = JSON.stringify(fresh);
+            try { localStorage.setItem('hz_sc', str); } catch (e) {}
+            if (str !== cached) { if (cached) document.querySelectorAll('.hz-block').forEach(x => x.remove()); content = fresh; applyEverything(); }
+        } else if (!cached) { content = {}; applyEverything(); }
         if (wantEdit) startEdit();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

@@ -1981,12 +1981,13 @@ app.post('/api/admin/upload', authRateLimiter, async (req, res) => {
     if (!m) return res.status(400).json({ error: "Некоректний формат файлу" });
     const mime = m[1];
     const b64 = m[2];
-    const extMap = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' };
+    const extMap = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
     const ext = extMap[mime];
-    if (!ext) return res.status(400).json({ error: "Дозволені лише зображення (JPG/PNG/WEBP) або PDF" });
+    if (!ext) return res.status(400).json({ error: "Дозволені лише зображення (JPG/PNG/WEBP), PDF або відео (MP4/WEBM/MOV)" });
 
     const bytes = Buffer.from(b64, 'base64');
-    if (bytes.length > 5 * 1024 * 1024) return res.status(400).json({ error: "Файл завеликий (макс 5 МБ)" });
+    const maxMb = /^video\//.test(mime) ? 35 : 5;
+    if (bytes.length > maxMb * 1024 * 1024) return res.status(400).json({ error: `Файл завеликий (макс ${maxMb} МБ)` });
 
     const safeKey = String(key || 'file').replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, 40);
     const path = `uploads/${safeKey}-${Date.now()}.${ext}`;
