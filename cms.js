@@ -69,12 +69,19 @@
     function topSections() {
         const list = [...document.querySelectorAll('section,header,footer,.hz-block')]
             .filter(el => !blocked(el) && !(el.parentElement && el.parentElement.closest('section,header,footer,.hz-block')));
-        if (list.some(el => !el.classList.contains('hz-block'))) return list;
         if (fbHost === undefined) {
             fbHost = null;
+            const mains = [...document.querySelectorAll('main,article')].filter(m => !blocked(m) && !m.closest('section,header,footer') && !m.querySelector('section'));
+            if (mains.length) {
+                const m = mains.filter(x => x.id !== 'hzPage').sort((a, b) => b.textContent.length - a.textContent.length)[0];
+                let c = m; while (c && c.children.length === 1 && c.firstElementChild.children.length > 1) c = c.firstElementChild;
+                if (c && c.children.length >= 2) fbHost = c;
+            }
+        }
+        if (fbHost === null && !list.some(el => !el.classList.contains('hz-block'))) {
             let best = 0;
-            document.querySelectorAll('main,article,body>div,body>div>div,main>div').forEach(c => {
-                if (blocked(c) || c.closest('nav')) return;
+            document.querySelectorAll('body>div,body>div>div').forEach(c => {
+                if (blocked(c) || c.closest('nav') || c.id === 'hzPage') return;
                 const n = [...c.children].filter(k => !SKIP.test(k.tagName) && k.textContent.trim()).length;
                 if (n > best && n >= 2) { best = n; fbHost = c; }
             });
