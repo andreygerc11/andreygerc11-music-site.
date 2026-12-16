@@ -629,7 +629,7 @@
         el.childNodes.forEach(n => {
             if (n.nodeType === 3) s += n.nodeValue;
             else if (n.nodeType === 1 && !isIcon(n)) {
-                const t = n.textContent;
+                const t = n.textContent; if (n.tagName !== 'BR' && !t.trim()) return;
                 if (n.tagName === 'BR') s += '\n'; else if (/^(B|STRONG)$/.test(n.tagName)) s += '**' + t + '**'; else if (/^(EM|I)$/.test(n.tagName)) s += '*' + t + '*'; else s += t;
             }
         });
