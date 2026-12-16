@@ -65,9 +65,23 @@
         });
         topSections().forEach(el => { if (!el.dataset.hzSec) el.dataset.hzSec = el.id ? 'id_' + el.id : 's' + hash(domPath(el)); });
     }
+    let fbHost;
     function topSections() {
-        return [...document.querySelectorAll('section,header,footer,.hz-block')]
+        const list = [...document.querySelectorAll('section,header,footer,.hz-block')]
             .filter(el => !blocked(el) && !(el.parentElement && el.parentElement.closest('section,header,footer,.hz-block')));
+        if (list.some(el => !el.classList.contains('hz-block'))) return list;
+        if (fbHost === undefined) {
+            fbHost = null;
+            let best = 0;
+            document.querySelectorAll('main,article,body>div,body>div>div,main>div').forEach(c => {
+                if (blocked(c) || c.closest('nav')) return;
+                const n = [...c.children].filter(k => !SKIP.test(k.tagName) && k.textContent.trim()).length;
+                if (n > best && n >= 2) { best = n; fbHost = c; }
+            });
+        }
+        if (!fbHost) return list;
+        const own = [...fbHost.children].filter(k => !SKIP.test(k.tagName) && !blocked(k) && !k.classList.contains('hz-block') && k.tagName !== 'NAV' && (k.textContent.trim() || k.querySelector('img')));
+        return own.concat(list);
     }
 
     let content = {};
@@ -119,6 +133,7 @@
         if (ref) { ref.after(el); return; }
         const host = document.getElementById('hzPage');
         if (host) { host.appendChild(el); return; }
+        topSections(); if (fbHost) { fbHost.appendChild(el); return; }
         const foot = [...document.querySelectorAll('footer')].pop();
         if (foot) foot.before(el); else document.body.appendChild(el);
     }
@@ -236,7 +251,8 @@
         body.hz-edit .hz-hidden{opacity:.35;outline:2px dashed #f59e0b}
         body.hz-edit [data-hz-empty="1"],body.hz-edit img[data-hz-off="1"]{opacity:.3;outline:1px dashed #f59e0b}
         body.hz-edit [data-hz-empty="1"]:empty::before{content:'(порожньо)';font-size:12px}
-        body.hz-edit section,body.hz-edit header,body.hz-edit footer,body.hz-edit .hz-block{position:relative}
+        body.hz-edit section,body.hz-edit header,body.hz-edit footer,body.hz-edit .hz-block,body.hz-edit .hz-fb{position:relative}
+        .hz-fb>.hz-tools{display:none;top:-6px!important}.hz-fb:hover>.hz-tools{display:flex}body.hz-edit .hz-fb:hover{outline:1px dashed #20c99788}
         body.hz-view .hz-tools{display:none}
         .hz-tools{position:absolute;top:8px;right:8px;z-index:2147482000;display:flex;flex-wrap:wrap;gap:2px;background:rgba(12,21,18,.94);border:1px solid #20c99766;border-radius:10px;padding:3px;max-width:calc(100% - 16px)}
         .hz-tools button{border:0;background:transparent;color:#e8fff7;font:600 13px system-ui,sans-serif;padding:6px 8px;border-radius:7px;cursor:pointer}
@@ -537,6 +553,7 @@
     }
     function decorate(el) {
         let t = el.querySelector(':scope > .hz-tools'); if (t) t.remove();
+        if (!/^(SECTION|HEADER|FOOTER)$/.test(el.tagName) && !el.dataset.hzBlock) el.classList.add('hz-fb');
         t = document.createElement('div'); t.className = 'hz-tools';
         const isB = !!el.dataset.hzBlock, hid = el.classList.contains('hz-hidden');
         t.innerHTML = (isB ? '<button data-a="edit">✏️ Змінити</button><button data-a="dup" title="Копія блоку">⧉</button>' : '') +
