@@ -1,0 +1,26 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#05060c;color:#dde;font:14px sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px}
+#w{position:relative;width:min(50vw,46vh);margin:22vh 0 6vh;aspect-ratio:1;border-radius:14px;overflow:hidden}
+#apCoverImg{width:100%;height:100%;display:block}
+#apCoverLive{position:absolute;inset:0;width:100%;height:100%}
+#bg canvas{position:fixed!important;inset:0;z-index:-1}
+select,audio{width:min(92vw,78vh)}
+select{background:#111;color:#dde;border:1px solid #334;border-radius:8px;padding:8px;font-size:15px}
+</style></head><body>
+<div id="w"><img id="apCoverImg" src="hertz-andriy.webp" alt=""></div>
+<select id="ls"></select>
+<audio id="apAudio" controls></audio>
+<script src="music-bg.js?v=4"></script>
+<script>
+var a=document.getElementById('apAudio'),ls=document.getElementById('ls');
+MusicBG.attach(a);
+fetch('_music.json').then(function(r){return r.json()}).then(function(n){
+ n.forEach(function(f){var o=document.createElement('option');o.value=f;o.textContent=f.replace(/\.mp3$/i,'');ls.appendChild(o)});
+ ls.onchange=function(){a.src='_music/'+encodeURIComponent(ls.value);a.play()};
+ a.src='_music/'+encodeURIComponent(n[0]);
+ a.onended=function(){ls.selectedIndex=(ls.selectedIndex+1)%n.length;ls.onchange()};
+});
+</script>
+<script src="cover-live.js?v=12"></script>
+</body></html>

@@ -6,13 +6,13 @@
 
     let creds = null;
     try { creds = JSON.parse(sessionStorage.getItem(KEY)); if (!creds || !creds.staffToken) creds = null; } catch (e) {}
-    const inFrame = window.top !== window;
-    const wantEdit = !!creds && /#edit\b/.test(location.hash);   // редагування лише за явним #edit (перегляд у кабінеті — без нього)
+    const wantEdit = !!creds && /#edit\b/.test(location.hash);
     const isP = /\/p(\.html)?$/.test(location.pathname);
     const slug = (new URLSearchParams(location.search).get('s') || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
     const page = isP ? 'pg_' + slug : ((location.pathname.replace(/\/+$/, '/index').replace(/\.html$/, '').replace(/^\//, '') || 'index').replace(/[^a-zA-Z0-9_-]/g, '_'));
     const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT|SELECT|OPTION|SVG|PATH|CODE|PRE|IFRAME|VIDEO|AUDIO|CANVAS|TEMPLATE|HEAD|TITLE|META|LINK)$/;
     const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const safeUrl = u => { u = String(u || '').trim(); return /^(https?:\/\/|\/|#|tel:|mailto:|[\w.-]+\.html)/i.test(u) ? u : (u ? 'https://' + u.replace(/^[a-z]+:/i, '') : ''); };
 
     function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
     function domPath(el) {
@@ -35,7 +35,6 @@
         t[0].nodeValue = lead + v + tail;
         for (let i = 1; i < t.length; i++) t[i].nodeValue = ' ';
     }
-    const isSeg = v => typeof v === 'string' && v.slice(0, 7) === '{"seg":';
     function setSegs(el, arr) {
         ownTexts(el).forEach((n, i) => {
             if (arr[i] == null) return;
@@ -43,14 +42,12 @@
             n.nodeValue = lead + arr[i] + tail;
         });
     }
-    function applyText(el, v) {
-        if (isSeg(v)) { try { setSegs(el, JSON.parse(v).seg); return; } catch (e) {} }
-        setOwnText(el, v);
-    }
-    const orig = {};
+    const unpack = v => { if (typeof v !== 'string' || v[0] !== '{') return { v: v }; try { const o = JSON.parse(v); return o && typeof o === 'object' ? o : { v: v }; } catch (e) { return { v: v }; } };
+    const orig = {}, origSrc = {};
+    const origH = el => hash((orig[el.dataset.hzT] || []).join('\n'));
+    const srcH = el => hash(origSrc[el.dataset.hzI || el.dataset.hzG] || '');
     const blocked = el => !!el.closest('#hzCmsBar,#hzCmsDlg,.hz-tools,[data-no-cms]');
 
-    // ---- ключі рахуються один раз на ПОЧАТКОВІЙ сторінці (до будь-яких змін) ----
     function tagAll() {
         document.body.querySelectorAll('*').forEach(el => {
             if (SKIP.test(el.tagName) || blocked(el) || el.closest('.hz-block')) return;
@@ -58,8 +55,13 @@
                 el.dataset.hzT = el.getAttribute('data-cms') || 'a:' + page + ':' + hash(domPath(el));
                 if (!el.hasAttribute('data-cms')) orig[el.dataset.hzT] = ownTexts(el).map(n => n.nodeValue.replace(/\s+/g, ' ').trim());
             }
-            if (el.tagName === 'IMG') el.dataset.hzI = el.getAttribute('data-cms-img') || 'i:' + page + ':' + hash(domPath(el));
+            if (el.tagName === 'IMG') { el.dataset.hzI = el.getAttribute('data-cms-img') || 'i:' + page + ':' + hash(domPath(el)); origSrc[el.dataset.hzI] = el.getAttribute('src') || ''; }
             if (el.tagName === 'A') el.dataset.hzH = 'h:' + page + ':' + hash(domPath(el));
+            const st = el.getAttribute('style') || '';
+            if (/background(-image)?\s*:[^;]*url\(/i.test(st) || (el.tagName !== 'BODY' && /url\(/.test(getComputedStyle(el).backgroundImage) && el.offsetWidth > 60)) {
+                el.dataset.hzG = 'g:' + page + ':' + hash(domPath(el));
+                origSrc[el.dataset.hzG] = getComputedStyle(el).backgroundImage;
+            }
         });
         topSections().forEach(el => { if (!el.dataset.hzSec) el.dataset.hzSec = el.id ? 'id_' + el.id : 's' + hash(domPath(el)); });
     }
@@ -73,19 +75,43 @@
     let blocks = [];
     const pv = {};
 
-    // ---- нові блоки ----
+    // ---- блоки ----
     function ytId(u) { const m = String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : null; }
-    function fmt(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); }
+    function inline(t) {
+        return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*(?!\s)(.+?)\*(?=[\s).,!?:;]|$)/g, '$1<i>$2</i>')
+            .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, a, u) => '<a href="' + esc(safeUrl(u.replace(/&amp;/g, '&'))) + '">' + a + '</a>');
+    }
+    function fmt(t) {
+        return String(t || '').replace(/\r/g, '').split(/\n\s*\n/).map(p => {
+            const lines = p.split('\n');
+            if (lines.every(l => /^\s*[-•]\s+/.test(l))) return '<ul>' + lines.map(l => '<li>' + inline(l.replace(/^\s*[-•]\s+/, '')) + '</li>').join('') + '</ul>';
+            if (lines.every(l => /^\s*\d+[.)]\s+/.test(l))) return '<ol>' + lines.map(l => '<li>' + inline(l.replace(/^\s*\d+[.)]\s+/, '')) + '</li>').join('') + '</ol>';
+            return '<p>' + lines.map(inline).join('<br>') + '</p>';
+        }).join('');
+    }
+    const img = (u, cls) => u ? '<img class="' + cls + '" src="' + esc(pv[u] || u) + '" alt="" loading="lazy">' : '';
+    const btn = (t, u) => t && u ? '<a class="hz-bb" href="' + esc(safeUrl(u)) + '">' + esc(t) + '</a>' : '';
     function renderBlock(b) {
         const s = document.createElement('section');
-        s.className = 'hz-block'; s.dataset.hzBlock = b.id; s.dataset.hzSec = 'blk_' + b.id;
+        s.className = 'hz-block hz-t-' + (b.type || 'any') + ' hz-p-' + (b.pad || 'm');
+        s.dataset.hzBlock = b.id; s.dataset.hzSec = 'blk_' + b.id;
         if (b.bg) s.style.background = b.bg;
-        const v = ytId(b.video);
-        s.innerHTML = '<div class="hz-bw" style="text-align:' + (b.align === 'center' ? 'center' : 'left') + '">' +
-            (b.img ? '<img src="' + esc(pv[b.img] || b.img) + '" alt="">' : '') + (b.title ? '<h2>' + esc(b.title) + '</h2>' : '') +
-            (b.text ? '<div class="hz-bt">' + fmt(b.text) + '</div>' : '') +
-            (v ? '<div class="hz-vid"><iframe src="https://www.youtube.com/embed/' + v + '" allowfullscreen loading="lazy"></iframe></div>' : '') +
-            (b.btn && b.url ? '<a class="hz-bb" href="' + esc(b.url) + '">' + esc(b.btn) + '</a>' : '') + '</div>';
+        if (b.color) s.style.color = b.color;
+        const al = b.align === 'center' ? 'center' : b.align === 'right' ? 'right' : 'left';
+        const head = (b.title ? '<h2>' + esc(b.title) + '</h2>' : '');
+        const body = (b.text ? '<div class="hz-bt">' + fmt(b.text) + '</div>' : '');
+        const v = ytId(b.video), vid = v ? '<div class="hz-vid"><iframe src="https://www.youtube.com/embed/' + v + '" allowfullscreen loading="lazy"></iframe></div>' : '';
+        let h;
+        if (b.type === 'space') h = '<div style="height:' + ({ s: 24, m: 56, l: 110 }[b.pad] || 56) + 'px"></div>' + (b.line === 'yes' ? '<hr class="hz-hr">' : '');
+        else if (b.type === 'quote') h = '<blockquote class="hz-q">' + fmt(b.text) + (b.title ? '<cite>— ' + esc(b.title) + '</cite>' : '') + '</blockquote>';
+        else if (b.type === 'cards') {
+            const items = Array.isArray(b.items) ? b.items : [];
+            h = head + body + '<div class="hz-cards" style="--cols:' + (+b.cols || 3) + '">' + items.map(it => '<div class="hz-card">' + img(it.img, 'hz-ci') +
+                (it.title ? '<h3>' + esc(it.title) + '</h3>' : '') + (it.text ? '<div class="hz-bt">' + fmt(it.text) + '</div>' : '') + btn(it.btn, it.url) + '</div>').join('') + '</div>' + btn(b.btn, b.url);
+        } else if (b.img && (b.imgPos === 'left' || b.imgPos === 'right')) {
+            h = '<div class="hz-split' + (b.imgPos === 'right' ? ' rev' : '') + '"><div>' + img(b.img, 'hz-im') + '</div><div>' + head + body + vid + btn(b.btn, b.url) + '</div></div>';
+        } else h = img(b.img, 'hz-im') + head + body + vid + btn(b.btn, b.url);
+        s.innerHTML = '<div class="hz-bw" style="text-align:' + al + '">' + h + '</div>';
         return s;
     }
     function placeBlock(el, after) {
@@ -98,16 +124,20 @@
     }
     function blockCss() {
         const s = document.createElement('style');
-        s.textContent = '.hz-block{padding:56px 20px;position:relative}.hz-bw{max-width:900px;margin:0 auto}' +
-            '.hz-block img{max-width:100%;border-radius:16px;margin:0 0 18px;display:inline-block}' +
-            '.hz-block h2{font-size:clamp(1.6rem,4vw,2.4rem);margin:0 0 14px;line-height:1.2}' +
-            '.hz-bt{line-height:1.75;opacity:.92}.hz-vid{position:relative;padding-top:56.25%;margin:18px 0}' +
-            '.hz-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:14px}' +
-            '.hz-bb{display:inline-block;margin-top:20px;padding:14px 28px;border-radius:60px;background:var(--accent,#20c997);color:#04140f;font-weight:800;text-decoration:none}';
+        s.textContent = '.hz-block{position:relative;box-sizing:border-box}.hz-p-s{padding:24px 20px}.hz-p-m{padding:56px 20px}.hz-p-l{padding:100px 20px}.hz-t-space{padding:0 20px}' +
+            '.hz-bw{max-width:1000px;margin:0 auto}.hz-block img{max-width:100%;border-radius:16px;display:inline-block}.hz-im{margin:0 0 18px}' +
+            '.hz-block h2{font-size:clamp(1.6rem,4vw,2.4rem);margin:0 0 14px;line-height:1.2}.hz-block h3{font-size:1.2rem;margin:10px 0 8px}' +
+            '.hz-bt{line-height:1.75;opacity:.92}.hz-bt p{margin:0 0 12px}.hz-bt ul,.hz-bt ol{margin:0 0 12px;padding-left:22px;text-align:left;display:inline-block}.hz-bt a{color:var(--accent,#20c997)}' +
+            '.hz-vid{position:relative;padding-top:56.25%;margin:18px 0}.hz-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:14px}' +
+            '.hz-bb{display:inline-block;margin-top:16px;padding:14px 28px;border-radius:60px;background:var(--accent,#20c997);color:#04140f!important;font-weight:800;text-decoration:none}' +
+            '.hz-split{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center}.hz-split.rev>div:first-child{order:2}.hz-split .hz-im{margin:0}' +
+            '.hz-cards{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:20px;margin-top:20px}.hz-card{background:rgba(127,127,127,.09);border:1px solid rgba(127,127,127,.2);border-radius:18px;padding:20px}.hz-ci{width:100%;aspect-ratio:16/10;object-fit:cover;margin-bottom:8px}' +
+            '.hz-q{margin:0 auto;max-width:760px;font-size:1.3rem;font-style:italic;line-height:1.6;border-left:4px solid var(--accent,#20c997);padding:6px 0 6px 22px;text-align:left}.hz-q cite{display:block;margin-top:10px;font-size:1rem;opacity:.75;font-style:normal}' +
+            '.hz-hr{border:0;border-top:1px solid rgba(127,127,127,.35);margin:0}' +
+            '@media(max-width:760px){.hz-split{grid-template-columns:1fr}.hz-split.rev>div:first-child{order:0}.hz-cards{grid-template-columns:1fr}}';
         document.head.appendChild(s);
     }
 
-    // ---- дизайн усього сайту ----
     function applyTheme(t) {
         if (!t) return;
         const fonts = [t.font, t.head].filter(Boolean);
@@ -126,20 +156,43 @@
         if (t.css) css += t.css;
         const s = document.createElement('style'); s.id = 'hzTheme'; s.textContent = css; document.head.appendChild(s);
     }
+    function applyMeta() {
+        const t = content['m:' + page + ':t'], d = content['m:' + page + ':d'];
+        if (t) document.title = t;
+        if (d) { let m = document.querySelector('meta[name="description"]'); if (!m) { m = document.createElement('meta'); m.name = 'description'; document.head.appendChild(m); } m.content = d; }
+    }
 
-    // ---- застосувати все збережене ----
+    // ---- застосувати збережене ----
+    const moved = [];
+    function findEl(k, attr, o, hf) {
+        let el = document.querySelector('[' + attr + '="' + k + '"]');
+        if (!o || (el && hf(el) === o)) return el;
+        const c = [...document.querySelectorAll('[' + attr + '^="' + k.split(':').slice(0, 2).join(':') + ':"]')].filter(x => hf(x) === o && !(x.getAttribute(attr) in content));
+        if (c.length === 1) { moved.push([k, c[0].getAttribute(attr)]); return c[0]; }
+        return null;
+    }
+    function applyTextVal(el, p) {
+        if (Array.isArray(p.seg)) setSegs(el, p.seg); else setOwnText(el, String(p.v == null ? '' : p.v));
+        el.dataset.hzEmpty = ownText(el) ? '' : '1';
+    }
+    function applyImgVal(im, p) {
+        if (p.v || p.u) { im.src = p.u || p.v; im.removeAttribute('srcset'); const pic = im.closest('picture'); if (pic) pic.querySelectorAll('source').forEach(s => s.remove()); }
+        if (p.alt != null) im.alt = p.alt;
+        im.dataset.hzOff = p.hide ? '1' : '';
+    }
     function applyAll() {
-        document.querySelectorAll('[data-hz-t]').forEach(el => {
-            const k = el.dataset.hzT;
-            if (!(k in content) || el.hasAttribute('data-cms')) return;      // data-cms застосовує сама сторінка
-            applyText(el, content[k]);
-            if (!ownText(el)) el.dataset.hzEmpty = '1';
+        const pre = ':' + page + ':';
+        Object.keys(content).forEach(k => {
+            const p = unpack(content[k]);
+            if (k.indexOf('a' + pre) === 0) { const el = findEl(k, 'data-hz-t', p.o, origH); if (el && !el.hasAttribute('data-cms')) applyTextVal(el, p); }
+            else if (k.indexOf('i' + pre) === 0) { const el = findEl(k, 'data-hz-i', p.o, srcH); if (el) applyImgVal(el, p); }
+            else if (k.indexOf('g' + pre) === 0) { const el = findEl(k, 'data-hz-g', p.o, srcH); if (el && p.u) el.style.backgroundImage = 'url("' + (p.u).replace(/"/g, '%22') + '")'; }
+            else if (k.indexOf('h' + pre) === 0 && content[k]) { const a = document.querySelector('[data-hz-h="' + k + '"]'); if (a) a.setAttribute('href', content[k]); }
         });
-        document.querySelectorAll('img[data-hz-i]').forEach(img => { if (!img.hasAttribute('data-cms-img') && content[img.dataset.hzI]) img.src = content[img.dataset.hzI]; });
-        document.querySelectorAll('a[data-hz-h]').forEach(a => { const v = content[a.dataset.hzH]; if (v) a.setAttribute('href', v); });
+        document.querySelectorAll('[data-hz-t][data-cms]').forEach(el => { if (el.getAttribute('data-cms') in content && !content[el.getAttribute('data-cms')]) el.dataset.hzEmpty = '1'; });
         blocks = J('b:' + page, []);
+        if (!Array.isArray(blocks)) blocks = [];
         blocks.forEach(b => placeBlock(renderBlock(b), b.after));
-        // порядок блоків
         const order = J('o:' + page, null);
         if (Array.isArray(order) && order.length) {
             const groups = new Map();
@@ -153,212 +206,405 @@
         }
         hiddenApply();
     }
+    const secState = el => content['x:' + page + ':' + el.dataset.hzSec] || '';
     function hiddenApply() {
         topSections().forEach(el => {
-            const hid = content['x:' + page + ':' + el.dataset.hzSec] === '1';
-            el.classList.toggle('hz-hidden', hid);
-            if (!editing) el.style.display = hid ? 'none' : '';
+            const st = secState(el);
+            el.classList.toggle('hz-hidden', st === '1');
+            if (st === '1' || st === '2') { if (!editing || st === '2') { el.style.display = 'none'; el.dataset.hzOurHide = '1'; } }
+            else if (el.dataset.hzOurHide) { el.style.display = ''; delete el.dataset.hzOurHide; }
         });
-        document.querySelectorAll('[data-hz-empty="1"]').forEach(el => { if (!editing) el.style.display = 'none'; });
+        document.querySelectorAll('[data-hz-empty="1"],img[data-hz-off="1"]').forEach(el => { if (!editing) el.style.display = 'none'; });
+        const r = document.getElementById('hzRestore'); if (r) { const n = topSections().filter(el => secState(el) === '2').length; r.style.display = n ? '' : 'none'; r.textContent = '♻ Видалені (' + n + ')'; }
     }
 
-    // ================= режим редагування =================
-    let editing = false;
+    // ================= редагування =================
+    let editing = false, preview = false;
     const changed = {};
-    function mark(k, v) { changed[k] = v; if (v === null) delete content[k]; else content[k] = v; const b = document.getElementById('hzSave'); if (b) b.textContent = '💾 Зберегти (' + Object.keys(changed).length + ')'; msg('Є зміни — натисніть «Зберегти», щоб їх побачили всі.'); }
+    function mark(k, v) {
+        changed[k] = v; if (v === null) delete content[k]; else content[k] = v;
+        const b = document.getElementById('hzSave'); if (b) { b.textContent = '💾 Зберегти (' + Object.keys(changed).length + ')'; b.classList.add('dirty'); }
+        msg('Є незбережені зміни — натисніть «Зберегти», щоб їх побачили всі.');
+    }
     function msg(t) { const m = document.getElementById('hzMsg'); if (m) m.textContent = t; }
     function editCss() {
         const s = document.createElement('style');
         s.textContent = `
-        body.hz-edit [data-hz-t]:hover{outline:2px dashed #20c997;outline-offset:2px;cursor:text}
-        body.hz-edit img[data-hz-i]:hover,body.hz-edit [data-team-avatar]:hover{outline:3px solid #20c997;cursor:pointer}
+        body.hz-edit:not(.hz-view) [data-hz-t]:hover,body.hz-edit:not(.hz-view) [data-hz-h]:hover{outline:2px dashed #20c997;outline-offset:2px;cursor:text}
+        body.hz-edit:not(.hz-view) img[data-hz-i]:hover,body.hz-edit:not(.hz-view) [data-team-avatar]:hover,body.hz-edit:not(.hz-view) [data-hz-g]:hover{outline:3px solid #20c997;cursor:pointer}
+        body.hz-edit:not(.hz-view) .hz-block:hover{outline:3px dashed #20c997;outline-offset:-3px;cursor:pointer}
         body.hz-edit .hz-hidden{opacity:.35;outline:2px dashed #f59e0b}
-        body.hz-edit [data-hz-empty="1"]{opacity:.35}
+        body.hz-edit [data-hz-empty="1"],body.hz-edit img[data-hz-off="1"]{opacity:.3;outline:1px dashed #f59e0b}
+        body.hz-edit [data-hz-empty="1"]:empty::before{content:'(порожньо)';font-size:12px}
         body.hz-edit section,body.hz-edit header,body.hz-edit footer,body.hz-edit .hz-block{position:relative}
-        .hz-tools{position:absolute;top:8px;right:8px;z-index:2147482000;display:flex;gap:4px;background:rgba(12,21,18,.92);border:1px solid #20c99766;border-radius:10px;padding:4px}
+        body.hz-view .hz-tools{display:none}
+        .hz-tools{position:absolute;top:8px;right:8px;z-index:2147482000;display:flex;flex-wrap:wrap;gap:2px;background:rgba(12,21,18,.94);border:1px solid #20c99766;border-radius:10px;padding:3px;max-width:calc(100% - 16px)}
         .hz-tools button{border:0;background:transparent;color:#e8fff7;font:600 13px system-ui,sans-serif;padding:6px 8px;border-radius:7px;cursor:pointer}
-        .hz-tools button:hover{background:#20c99733}
+        .hz-tools button:hover{background:#20c99733}.hz-tools button.del{color:#fca5a5}
         #hzCmsBar{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#0c1512;border-top:2px solid #20c997;color:#e8fff7;
-          font:600 14px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap}
-        #hzCmsBar b{color:#20c997}#hzCmsBar .sp{flex:1}
-        #hzCmsBar button{font:inherit;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
-        #hzCmsBar .pri{background:#20c997;color:#04140f}#hzCmsBar .gh{background:transparent;color:#8fe6cb;border:1px solid #20c99755}
-        #hzCmsDlg{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
-        #hzCmsDlg .box{background:#111a17;color:#e8fff7;border:1px solid #20c99766;border-radius:14px;padding:18px;width:min(640px,100%);max-height:92vh;overflow:auto;font:15px/1.4 system-ui,sans-serif}
-        #hzCmsDlg label{display:block;font-size:13px;opacity:.75;margin-top:10px}
-        #hzCmsDlg textarea,#hzCmsDlg input,#hzCmsDlg select{width:100%;box-sizing:border-box;margin:4px 0 6px;background:#08100d;color:#fff;border:1px solid #20c99755;border-radius:10px;padding:10px;font:15px/1.4 system-ui,sans-serif}
-        #hzCmsDlg textarea{min-height:120px}
-        #hzCmsDlg .act{margin-top:12px}#hzCmsDlg .act button{font:600 14px system-ui,sans-serif;border:0;border-radius:8px;padding:9px 14px;margin-right:8px;cursor:pointer}
-        #hzCmsDlg .pri{background:#20c997;color:#04140f}#hzCmsDlg .gh{background:transparent;color:#8fe6cb;border:1px solid #20c99755}
-        #hzCmsDlg .red{background:transparent;color:#fca5a5;border:1px solid #ef444466}`;
+          font:600 14px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;gap:8px;align-items:center;padding:8px 12px;flex-wrap:wrap}
+        #hzCmsBar b{color:#20c997}#hzCmsBar .sp{flex:1}#hzMsg{font-weight:500;opacity:.9;min-width:200px;flex:1}
+        #hzCmsBar button{font:inherit;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
+        #hzCmsBar .pri{background:#20c997;color:#04140f}#hzCmsBar .pri.dirty{background:#f59e0b}#hzCmsBar .gh{background:transparent;color:#8fe6cb;border:1px solid #20c99755}#hzCmsBar .gh.on{background:#20c99733}
+        #hzCmsDlg{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+        #hzCmsDlg .box{background:#111a17;color:#e8fff7;border:1px solid #20c99766;border-radius:14px;padding:18px;width:min(680px,100%);max-height:94vh;overflow:auto;font:15px/1.4 system-ui,sans-serif;text-align:left}
+        #hzCmsDlg .ttl{font-size:17px;font-weight:800;color:#20c997}
+        #hzCmsDlg label{display:block;font-size:13px;opacity:.8;margin-top:10px}
+        #hzCmsDlg .hint{font-size:12px;opacity:.6;margin:2px 0 4px}
+        #hzCmsDlg textarea,#hzCmsDlg input:not([type=checkbox]):not([type=color]),#hzCmsDlg select{width:100%;box-sizing:border-box;margin:4px 0 6px;background:#08100d;color:#fff;border:1px solid #20c99755;border-radius:10px;padding:10px;font:15px/1.4 system-ui,sans-serif}
+        #hzCmsDlg input[type=color]{width:56px;height:38px;border:1px solid #20c99755;border-radius:8px;background:#08100d;padding:2px;vertical-align:middle}
+        #hzCmsDlg textarea{min-height:110px;resize:vertical}
+        #hzCmsDlg .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        #hzCmsDlg .pvw{max-width:120px;max-height:80px;border-radius:8px;display:block;margin:4px 0}
+        #hzCmsDlg .item{border:1px solid #20c99744;border-radius:12px;padding:10px 12px;margin:10px 0;background:#0b1411}
+        #hzCmsDlg .types{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:12px}
+        #hzCmsDlg .types button{text-align:left;background:#08100d;border:1px solid #20c99755;color:#e8fff7;border-radius:12px;padding:12px;cursor:pointer;font:600 14px system-ui}
+        #hzCmsDlg .types button small{display:block;font-weight:400;opacity:.65;margin-top:4px}
+        #hzCmsDlg .types button:hover{border-color:#20c997;background:#20c99722}
+        #hzCmsDlg button.s{font:600 13px system-ui;border-radius:8px;padding:7px 11px;cursor:pointer;background:transparent;color:#8fe6cb;border:1px solid #20c99755}
+        #hzCmsDlg .act{margin-top:14px;position:sticky;bottom:-18px;background:#111a17;padding:10px 0 4px}#hzCmsDlg .act button{font:600 14px system-ui,sans-serif;border:0;border-radius:8px;padding:9px 14px;margin:0 8px 6px 0;cursor:pointer}
+        #hzCmsDlg .pri{background:#20c997;color:#04140f}#hzCmsDlg .gh{background:transparent;color:#8fe6cb;border:1px solid #20c99755!important}
+        #hzCmsDlg .red{background:transparent;color:#fca5a5;border:1px solid #ef444466!important}`;
         document.head.appendChild(s);
     }
-    function dialog(title, fields, onOk, extra) {
+
+    function fieldEl(f, val) {
+        const w = document.createElement('div');
+        w.innerHTML = '<label>' + esc(f.label) + '</label>' + (f.hint ? '<div class="hint">' + esc(f.hint) + '</div>' : '');
+        let inp;
+        if (f.type === 'area') { inp = document.createElement('textarea'); inp.value = val == null ? '' : val; w.appendChild(inp); }
+        else if (f.type === 'select') {
+            inp = document.createElement('select');
+            inp.innerHTML = f.opts.map(o => '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>').join('');
+            inp.value = val == null || val === '' ? f.opts[0][0] : val; w.appendChild(inp);
+        } else if (f.type === 'color') {
+            const r = document.createElement('div'); r.className = 'row';
+            const c = document.createElement('input'); c.type = 'color'; c.value = /^#[0-9a-f]{6}$/i.test(val || '') ? val : (f.def || '#141416');
+            const on = document.createElement('input'); on.type = 'checkbox'; on.checked = !!val;
+            const l = document.createElement('span'); l.textContent = 'використати цей колір';
+            c.oninput = () => { on.checked = true; };
+            r.append(c, on, l); w.appendChild(r);
+            inp = { get value() { return on.checked ? c.value : ''; } };
+        } else if (f.type === 'img') {
+            const t = document.createElement('input'); t.value = val || ''; t.placeholder = 'адреса фото або кнопка нижче';
+            const p = document.createElement('img'); p.className = 'pvw';
+            const show = () => { p.src = pv[t.value] || t.value; p.style.display = t.value ? '' : 'none'; };
+            const r = document.createElement('div'); r.className = 'row';
+            const up = document.createElement('button'); up.type = 'button'; up.className = 's'; up.textContent = '📷 Завантажити фото';
+            const cl = document.createElement('button'); cl.type = 'button'; cl.className = 's'; cl.textContent = '✕ Без фото';
+            up.onclick = () => uploadFile('image/*', url => { t.value = url; show(); }, 'blk_' + page);
+            cl.onclick = () => { t.value = ''; show(); };
+            t.oninput = show; show();
+            r.append(up, cl); w.append(t, p, r);
+            inp = t;
+        } else if (f.type === 'items') {
+            const list = document.createElement('div'); const items = (Array.isArray(val) ? val : []).map(x => Object.assign({}, x));
+            const getters = [];
+            const draw = () => {
+                list.innerHTML = ''; getters.length = 0;
+                items.forEach((it, i) => {
+                    const box = document.createElement('div'); box.className = 'item';
+                    box.innerHTML = '<div class="row"><b style="flex:1">' + esc(f.itemName || 'Елемент') + ' ' + (i + 1) + '</b></div>';
+                    const ctr = box.firstChild;
+                    [['↑', -1], ['↓', 1]].forEach(([t, d]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 's'; b.textContent = t; b.onclick = () => { sync(); const j = i + d; if (j < 0 || j >= items.length) return; [items[i], items[j]] = [items[j], items[i]]; draw(); }; ctr.appendChild(b); });
+                    const del = document.createElement('button'); del.type = 'button'; del.className = 's'; del.textContent = '🗑'; del.onclick = () => { sync(); items.splice(i, 1); draw(); }; ctr.appendChild(del);
+                    const gs = {};
+                    f.sub.forEach(sf => { const e = fieldEl(sf, it[sf.k]); box.appendChild(e.w); gs[sf.k] = e.inp; });
+                    getters.push(gs); list.appendChild(box);
+                });
+            };
+            const sync = () => getters.forEach((gs, i) => Object.keys(gs).forEach(k => { items[i][k] = gs[k].value; }));
+            const add = document.createElement('button'); add.type = 'button'; add.className = 's'; add.textContent = '➕ Додати ' + (f.itemName || 'елемент').toLowerCase();
+            add.onclick = () => { sync(); items.push({}); draw(); };
+            draw(); w.append(list, add);
+            inp = { get value() { sync(); return items.filter(x => Object.values(x).some(v => String(v || '').trim())); } };
+        } else { inp = document.createElement('input'); inp.value = val == null ? '' : val; if (f.ph) inp.placeholder = f.ph; w.appendChild(inp); }
+        return { w, inp };
+    }
+    function dialog(title, fields, onOk, extras) {
         const d = document.createElement('div'); d.id = 'hzCmsDlg';
-        d.innerHTML = '<div class="box"><b>' + esc(title) + '</b>' + fields.map(f => '<label>' + esc(f.label) + '</label>' +
-            (f.type === 'area' ? '<textarea data-f="' + f.k + '"></textarea>'
-                : f.type === 'select' ? '<select data-f="' + f.k + '">' + f.opts.map(o => '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>').join('') + '</select>'
-                    : '<input data-f="' + f.k + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + '>') +
-            (f.upload ? '<button type="button" class="gh" data-up="' + f.k + '" style="font:600 13px system-ui;border-radius:8px;padding:7px 12px;cursor:pointer;background:transparent;color:#8fe6cb;border:1px solid #20c99755">📷 Завантажити фото</button>' : '')).join('') +
-            '<div class="act"><button class="pri">Готово</button><button class="gh">Скасувати</button>' + (extra ? '<button class="red">' + esc(extra.label) + '</button>' : '') + '</div></div>';
-        document.body.appendChild(d);
-        fields.forEach(f => { const el = d.querySelector('[data-f="' + f.k + '"]'); el.value = f.v == null ? '' : f.v; });
-        d.querySelectorAll('[data-up]').forEach(b => b.onclick = () => uploadFile('image/*', (url, p) => { pv[url] = p; d.querySelector('[data-f="' + b.dataset.up + '"]').value = url; }, 'blk_' + page));
-        d.querySelector('.act .gh').onclick = () => d.remove();
-        if (extra) d.querySelector('.act .red').onclick = () => { d.remove(); extra.run(); };
-        d.querySelector('.act .pri').onclick = () => {
-            const out = {}; fields.forEach(f => { out[f.k] = d.querySelector('[data-f="' + f.k + '"]').value; });
-            d.remove(); onOk(out);
-        };
-        const first = d.querySelector('[data-f]'); if (first) first.focus();
+        const box = document.createElement('div'); box.className = 'box';
+        box.innerHTML = '<div class="ttl">' + esc(title) + '</div>';
+        const ins = {};
+        fields.forEach(f => { const e = fieldEl(f, f.v); box.appendChild(e.w); ins[f.k] = e.inp; });
+        const act = document.createElement('div'); act.className = 'act';
+        act.innerHTML = '<button class="pri">✔ Готово</button><button class="gh">Скасувати</button>';
+        (extras || []).filter(Boolean).forEach(x => { const b = document.createElement('button'); b.className = x.red ? 'red' : 'gh'; b.textContent = x.label; b.onclick = () => { close(); x.run(); }; act.appendChild(b); });
+        box.appendChild(act); d.appendChild(box); document.body.appendChild(d);
+        const close = () => { d.remove(); document.removeEventListener('keydown', key, true); };
+        const ok = () => { const out = {}; Object.keys(ins).forEach(k => { out[k] = ins[k].value; }); close(); onOk(out); };
+        const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } };
+        document.addEventListener('keydown', key, true);
+        act.querySelector('.gh').onclick = close;
+        act.querySelector('.pri').onclick = ok;
+        const first = box.querySelector('textarea,input:not([type=checkbox]):not([type=color]),select'); if (first) first.focus();
+        return d;
     }
     function uploadFile(accept, done, keyHint) {
         const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept;
         inp.onchange = async () => {
             const f = inp.files[0]; if (!f) return;
-            if (f.size > 5 * 1024 * 1024) { msg('Файл завеликий (до 5 МБ)'); return; }
+            if (f.size > 5 * 1024 * 1024) { msg('Файл завеликий (до 5 МБ)'); alert('Файл завеликий — до 5 МБ'); return; }
             msg('Завантажую файл…');
             try {
                 const dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
                 const r = await fetch(API + '/api/admin/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ staffToken: creds.staffToken, dataUrl, key: (keyHint || 'img').replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, 30) }) });
                 const j = await r.json().catch(() => ({}));
-                if (r.ok && j.url) { pv[j.url] = dataUrl; done(j.url, dataUrl); msg('Файл завантажено — натисніть «Зберегти»'); } else msg(j.error || 'Не вдалося завантажити');
+                if (r.ok && j.url) { pv[j.url] = dataUrl; done(j.url, dataUrl); msg('Файл завантажено — не забудьте «Зберегти»'); } else { msg(j.error || 'Не вдалося завантажити'); alert(j.error || 'Не вдалося завантажити файл'); }
             } catch (e) { msg('Немає зв’язку із сервером'); }
         };
         inp.click();
     }
 
+    // ---- тексти, фото, посилання, фони ----
     function editText(el) {
-        const k = el.dataset.hzT, a = el.closest('a[data-hz-h]');
+        const k = el.dataset.hzT, a = el.closest('a[data-hz-h]'), g = el.closest('[data-hz-g]');
         const isCms = el.hasAttribute('data-cms'), nodes = isCms ? [] : ownTexts(el), multi = nodes.length > 1;
         const segs = nodes.map(n => n.nodeValue.replace(/\s+/g, ' ').trim());
         const cur = isCms ? el.textContent.replace(/\s+/g, ' ').trim() : ownText(el);
         const near = n => { let s = n.nextSibling; while (s && !(s.nodeType === 1 && s.textContent.trim())) s = s.nextSibling; return s ? s.textContent.replace(/\s+/g, ' ').trim().slice(0, 30) : ''; };
         const fields = multi ? segs.map((s, i) => ({ k: 's' + i, label: 'Частина ' + (i + 1) + ' з ' + segs.length + (near(nodes[i]) ? ' (перед «' + near(nodes[i]) + '»)' : ''), type: 'area', v: s }))
-            : [{ k: 't', label: 'Текст (порожньо — сховати)', type: 'area', v: cur }];
-        if (a) fields.push({ k: 'h', label: 'Куди веде посилання / кнопка (адреса)', v: a.getAttribute('href') || '', ph: 'https://… або /сторінка.html' });
-        const o0 = orig[k], canReset = !isCms && o0 && (k in content || changed[k] !== undefined);
-        dialog('✏️ Змінити', fields, o => {
+            : [{ k: 't', label: 'Текст', hint: 'Порожньо — текст зникне з сайту', type: 'area', v: cur }];
+        if (a) fields.push({ k: 'h', label: 'Куди веде посилання / кнопка', v: a.getAttribute('href') || '', ph: 'https://… або /contacts.html або tel:+380…' });
+        if (g) fields.push({ k: 'g', label: 'Фонове фото цього блоку', type: 'img', v: (unpack(content[g.dataset.hzG]).u) || '' });
+        const o0 = orig[k], canReset = !isCms && o0 && (k in content);
+        dialog('✏️ Змінити текст', fields, o => {
             if (multi) {
                 const arr = segs.map((s, i) => o['s' + i].replace(/\s+/g, ' ').trim());
-                if (arr.join('\n') !== segs.join('\n')) {
-                    setSegs(el, arr);
-                    el.dataset.hzEmpty = arr.some(Boolean) ? '' : '1';
-                    mark(k, JSON.stringify({ seg: arr }));
-                }
+                if (arr.join('\n') !== segs.join('\n')) { setSegs(el, arr); el.dataset.hzEmpty = arr.some(Boolean) ? '' : '1'; mark(k, JSON.stringify({ seg: arr, o: origH(el) })); }
             } else {
                 const v = o.t.replace(/\s+/g, ' ').trim();
                 if (v !== cur) {
-                    if (isCms) el.textContent = v; else setOwnText(el, v);
+                    if (isCms) { el.textContent = v; mark(k, v); } else { setOwnText(el, v); mark(k, JSON.stringify({ v: v, o: origH(el) })); }
                     el.dataset.hzEmpty = v ? '' : '1';
-                    mark(k, v);
                 }
             }
             if (a && o.h.trim() !== (a.getAttribute('href') || '')) { a.setAttribute('href', o.h.trim()); mark(a.dataset.hzH, o.h.trim()); }
-        }, canReset ? { label: '↩ Повернути як було', run: () => {
-            const t = ownTexts(el);
-            if (t.length === o0.length) setSegs(el, o0);
+            if (g) setBg(g, o.g);
+        }, [canReset && { label: '↩ Повернути як було', run: () => {
+            if (ownTexts(el).length === o0.length) setSegs(el, o0);
             else { [...el.childNodes].filter(n => n.nodeType === 3).forEach(n => { n.nodeValue = ' '; }); setOwnText(el, o0.join(' ')); }
-            el.dataset.hzEmpty = '';
+            el.dataset.hzEmpty = ''; el.style.display = '';
             mark(k, null);
-        } } : null);
+        } }]);
+    }
+    function setBg(g, u) {
+        const k = g.dataset.hzG, old = unpack(content[k]).u || '';
+        if ((u || '') === old) return;
+        if (u) { g.style.backgroundImage = 'url("' + (pv[u] || u).replace(/"/g, '%22') + '")'; mark(k, JSON.stringify({ u: u, o: srcH(g) })); }
+        else { g.style.backgroundImage = ''; mark(k, null); }
     }
     function editLinkOnly(a) {
-        dialog('🔗 Посилання', [{ k: 'h', label: 'Куди веде (адреса)', v: a.getAttribute('href') || '' }], o => { a.setAttribute('href', o.h.trim()); mark(a.dataset.hzH, o.h.trim()); });
+        const g = a.closest('[data-hz-g]');
+        const f = [{ k: 'h', label: 'Куди веде (адреса)', v: a.getAttribute('href') || '' }];
+        if (g) f.push({ k: 'g', label: 'Фонове фото', type: 'img', v: unpack(content[g.dataset.hzG]).u || '' });
+        dialog('🔗 Посилання', f, o => { if (o.h.trim() !== (a.getAttribute('href') || '')) { a.setAttribute('href', o.h.trim()); mark(a.dataset.hzH, o.h.trim()); } if (g) setBg(g, o.g); });
+    }
+    function editImg(im) {
+        const k = im.dataset.hzI, isCms = im.hasAttribute('data-cms-img'), p = isCms ? { u: content[k] } : unpack(content[k]);
+        const fields = [{ k: 'u', label: 'Фото', type: 'img', v: p.u || p.v || '' }];
+        if (!isCms) {
+            fields.push({ k: 'alt', label: 'Опис фото (для Гугла й незрячих)', v: p.alt != null ? p.alt : im.alt });
+            fields.push({ k: 'hide', label: 'Показувати на сайті?', type: 'select', v: p.hide ? '1' : '', opts: [['', 'Так, показувати'], ['1', 'Ні, сховати фото']] });
+        }
+        dialog('🖼 Фото', fields, o => {
+            const u = o.u.trim();
+            if (isCms) { if (u && u !== (content[k] || '')) { im.src = pv[u] || u; im.removeAttribute('srcset'); mark(k, u); } return; }
+            const n = { o: srcH(im) };
+            if (u && u !== origSrc[k]) n.u = u;
+            if (o.alt !== im.getAttribute('alt')) n.alt = o.alt;
+            if (o.hide) n.hide = 1;
+            im.src = n.u ? (pv[n.u] || n.u) : origSrc[k]; if (n.u) im.removeAttribute('srcset');
+            if (n.alt != null) im.alt = n.alt;
+            im.dataset.hzOff = n.hide ? '1' : '';
+            const same = JSON.stringify(n) === JSON.stringify(Object.assign({ o: n.o }, p.u ? { u: p.u } : {}, p.alt != null ? { alt: p.alt } : {}, p.hide ? { hide: 1 } : {}));
+            if (!same) mark(k, Object.keys(n).length > 1 ? JSON.stringify(n) : null);
+        }, [!isCms && (k in content) && { label: '↩ Повернути як було', run: () => { im.src = origSrc[k]; im.dataset.hzOff = ''; mark(k, null); } }]);
+    }
+    function editSeo() {
+        dialog('🔎 Як сторінку бачить Гугл', [
+            { k: 't', label: 'Заголовок сторінки (вкладка браузера й Гугл), до 60 знаків', v: content['m:' + page + ':t'] || document.title },
+            { k: 'd', label: 'Опис для Гугла, 120–160 знаків', type: 'area', v: content['m:' + page + ':d'] || ((document.querySelector('meta[name="description"]') || {}).content || '') }
+        ], o => {
+            const t = o.t.trim(), d = o.d.replace(/\s+/g, ' ').trim();
+            if (t !== (content['m:' + page + ':t'] || document.title)) { mark('m:' + page + ':t', t || null); if (t) document.title = t; }
+            const cd = content['m:' + page + ':d'] || ((document.querySelector('meta[name="description"]') || {}).content || '');
+            if (d !== cd) { mark('m:' + page + ':d', d || null); applyMeta(); }
+        });
     }
 
-    // блоки: додати / змінити / видалити
+    // ---- блоки ----
+    const PAD = { k: 'pad', label: 'Відступи зверху й знизу', type: 'select', opts: [['m', 'Звичайні'], ['s', 'Малі'], ['l', 'Великі']] };
+    const ALIGN = { k: 'align', label: 'Вирівнювання', type: 'select', opts: [['left', 'Ліворуч'], ['center', 'По центру'], ['right', 'Праворуч']] };
+    const BG = { k: 'bg', label: 'Колір фону блоку', type: 'color', def: '#141416' };
+    const COLOR = { k: 'color', label: 'Колір тексту', type: 'color', def: '#ffffff' };
+    const TEXT_HINT = '**жирний**, *курсив*, [текст](адреса) — посилання; порожній рядок — новий абзац; рядки з «- » — список';
+    const TYPES = {
+        text: ['📝 Текст', 'Заголовок і текст', [{ k: 'title', label: 'Заголовок' }, { k: 'text', label: 'Текст', hint: TEXT_HINT, type: 'area' }, { k: 'btn', label: 'Текст кнопки (необов’язково)' }, { k: 'url', label: 'Куди веде кнопка', ph: 'https://… або /contacts.html' }, ALIGN, BG, COLOR, PAD]],
+        media: ['🖼 Фото + текст', 'Фото зверху, ліворуч чи праворуч', [{ k: 'img', label: 'Фото', type: 'img' }, { k: 'imgPos', label: 'Де фото', type: 'select', opts: [['left', 'Ліворуч від тексту'], ['right', 'Праворуч від тексту'], ['top', 'Над текстом']] }, { k: 'title', label: 'Заголовок' }, { k: 'text', label: 'Текст', hint: TEXT_HINT, type: 'area' }, { k: 'btn', label: 'Текст кнопки' }, { k: 'url', label: 'Куди веде кнопка' }, ALIGN, BG, COLOR, PAD]],
+        cards: ['🗂 Картки', 'Послуги, ціни, переваги — у 2–4 колонки', [{ k: 'title', label: 'Заголовок розділу' }, { k: 'text', label: 'Вступний текст', hint: TEXT_HINT, type: 'area' }, { k: 'cols', label: 'Колонок', type: 'select', opts: [['3', '3'], ['2', '2'], ['4', '4']] }, { k: 'items', label: 'Картки', type: 'items', itemName: 'Картку', sub: [{ k: 'img', label: 'Фото', type: 'img' }, { k: 'title', label: 'Заголовок' }, { k: 'text', label: 'Текст', type: 'area' }, { k: 'btn', label: 'Текст кнопки' }, { k: 'url', label: 'Куди веде кнопка' }] }, ALIGN, BG, COLOR, PAD]],
+        quote: ['💬 Цитата / відгук', 'Виділений текст з автором', [{ k: 'text', label: 'Текст цитати', type: 'area' }, { k: 'title', label: 'Автор' }, BG, COLOR, PAD]],
+        video: ['▶️ Відео з Ютуба', 'Вставити ролик', [{ k: 'title', label: 'Заголовок' }, { k: 'video', label: 'Посилання на відео', ph: 'https://youtu.be/…' }, { k: 'text', label: 'Текст під відео', type: 'area', hint: TEXT_HINT }, ALIGN, BG, COLOR, PAD]],
+        button: ['🔘 Кнопка', 'Одна велика кнопка', [{ k: 'btn', label: 'Текст кнопки' }, { k: 'url', label: 'Куди веде', ph: 'https://… або tel:+380…' }, Object.assign({}, ALIGN, { opts: [['center', 'По центру'], ['left', 'Ліворуч'], ['right', 'Праворуч']] }), BG, PAD]],
+        space: ['↕ Відступ / лінія', 'Порожнє місце між блоками', [{ k: 'pad', label: 'Висота', type: 'select', opts: [['m', 'Середня'], ['s', 'Мала'], ['l', 'Велика']] }, { k: 'line', label: 'Лінія посередині', type: 'select', opts: [['', 'Без лінії'], ['yes', 'З лінією']] }, BG]]
+    };
+    const typeOf = b => b.type && TYPES[b.type] ? b.type : (b.img ? 'media' : 'text');
     function blockFields(b) {
-        return [
-            { k: 'title', label: 'Заголовок', v: b.title }, { k: 'text', label: 'Текст (**жирний**, новий рядок — Enter)', type: 'area', v: b.text },
-            { k: 'img', label: 'Фото (адреса або кнопка «Завантажити»)', v: b.img, upload: true },
-            { k: 'btn', label: 'Текст кнопки', v: b.btn }, { k: 'url', label: 'Куди веде кнопка', v: b.url, ph: 'https://… або /contacts.html' },
-            { k: 'video', label: 'Відео з Ютуба (посилання)', v: b.video },
-            { k: 'align', label: 'Вирівнювання', type: 'select', v: b.align || 'left', opts: [['left', 'Ліворуч'], ['center', 'По центру']] },
-            { k: 'bg', label: 'Колір фону блоку (необов’язково)', v: b.bg, ph: '#141416 або порожньо' }
-        ];
+        const t = typeOf(b), fs = TYPES[t][2].map(f => Object.assign({}, f, { v: b[f.k] }));
+        if (t === 'media' && !b.type && b.img) fs.find(f => f.k === 'imgPos').v = 'top';
+        if (!b.type && b.video && t !== 'video') fs.push({ k: 'video', label: 'Відео з Ютуба', v: b.video });
+        return fs;
     }
     function saveBlocks() { mark('b:' + page, JSON.stringify(blocks)); }
     function addBlock(afterKey) {
-        dialog('➕ Новий блок', blockFields({}), o => {
-            if (!o.title && !o.text && !o.img && !o.video && !o.btn) return;
-            const b = Object.assign({ id: Date.now().toString(36), after: afterKey || '' }, o);
-            blocks.push(b);
-            const el = renderBlock(b); placeBlock(el, b.after); decorate(el); saveBlocks(); saveOrder();
+        const d = document.createElement('div'); d.id = 'hzCmsDlg';
+        d.innerHTML = '<div class="box"><div class="ttl">➕ Який блок додати?</div><div class="types">' +
+            Object.keys(TYPES).map(t => '<button data-t="' + t + '">' + TYPES[t][0] + '<small>' + TYPES[t][1] + '</small></button>').join('') +
+            '</div><div class="act"><button class="gh">Скасувати</button></div></div>';
+        document.body.appendChild(d);
+        const esc2 = e => { if (e.key === 'Escape') { d.remove(); document.removeEventListener('keydown', esc2, true); } };
+        document.addEventListener('keydown', esc2, true);
+        d.querySelector('.gh').onclick = () => { d.remove(); document.removeEventListener('keydown', esc2, true); };
+        d.querySelectorAll('[data-t]').forEach(x => x.onclick = () => {
+            d.remove(); document.removeEventListener('keydown', esc2, true);
+            const type = x.dataset.t, draft = { type: type };
+            if (type === 'cards') draft.items = [{}, {}, {}];
+            if (type === 'button') draft.align = 'center';
+            dialog(TYPES[type][0] + ' — новий блок', blockFields(draft), o => {
+                const b = Object.assign({ id: Date.now().toString(36), after: afterKey || '', type: type }, o);
+                if (!['space'].includes(type) && !b.title && !b.text && !b.img && !b.video && !b.btn && !(b.items && b.items.length)) { msg('Порожній блок не додано'); return; }
+                blocks.push(b);
+                const el = renderBlock(b); placeBlock(el, b.after); decorate(el); saveBlocks(); saveOrder();
+                el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            });
         });
     }
     function editBlock(el) {
         const b = blocks.find(x => x.id === el.dataset.hzBlock); if (!b) return;
-        dialog('✏️ Блок', blockFields(b), o => {
-            Object.assign(b, o);
+        dialog(TYPES[typeOf(b)][0] + ' — змінити', blockFields(b), o => {
+            Object.assign(b, o); if (!b.type) b.type = typeOf(b);
             const n = renderBlock(b); el.replaceWith(n); decorate(n); saveBlocks();
-        }, { label: '🗑 Видалити блок', run: () => { if (!confirm('Видалити цей блок?')) return; blocks = blocks.filter(x => x !== b); el.remove(); saveBlocks(); saveOrder(); } });
+        }, [{ label: '⧉ Копія', run: () => dupBlock(el) }, { label: '🗑 Видалити блок', red: true, run: () => delSection(el) }]);
+    }
+    function dupBlock(el) {
+        const b = blocks.find(x => x.id === el.dataset.hzBlock); if (!b) return;
+        const c = JSON.parse(JSON.stringify(b)); c.id = Date.now().toString(36); c.after = el.dataset.hzSec;
+        blocks.push(c); const n = renderBlock(c); el.after(n); decorate(n); saveBlocks(); saveOrder();
+    }
+    function delSection(el) {
+        if (el.dataset.hzBlock) {
+            if (!confirm('Видалити цей блок назавжди?')) return;
+            blocks = blocks.filter(x => x.id !== el.dataset.hzBlock);
+            blocks.forEach(x => { if (x.after === el.dataset.hzSec) x.after = ''; });
+            el.remove(); saveBlocks(); saveOrder(); return;
+        }
+        if (!confirm('Видалити цей розділ із сторінки?\n(Його можна буде повернути кнопкою «♻ Видалені» внизу.)')) return;
+        el.classList.remove('hz-hidden'); el.style.display = 'none'; el.dataset.hzOurHide = '1';
+        mark('x:' + page + ':' + el.dataset.hzSec, '2'); hiddenApply();
+    }
+    function restoreDialog() {
+        const del = topSections().filter(el => secState(el) === '2');
+        if (!del.length) return;
+        const d = document.createElement('div'); d.id = 'hzCmsDlg';
+        d.innerHTML = '<div class="box"><div class="ttl">♻ Видалені розділи</div>' + del.map((el, i) => '<div class="item row"><span style="flex:1">' +
+            esc((el.querySelector('h1,h2,h3') || el).textContent.replace(/\s+/g, ' ').trim().slice(0, 90) || 'Розділ ' + (i + 1)) +
+            '</span><button class="s" data-r="' + i + '">Повернути</button></div>').join('') + '<div class="act"><button class="gh">Закрити</button></div></div>';
+        document.body.appendChild(d);
+        d.querySelector('.act .gh').onclick = () => d.remove();
+        d.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+            const el = del[+b.dataset.r]; mark('x:' + page + ':' + el.dataset.hzSec, null);
+            el.style.display = ''; delete el.dataset.hzOurHide; decorate(el); b.closest('.item').remove(); hiddenApply();
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            if (!d.querySelector('[data-r]')) d.remove();
+        });
     }
     function saveOrder() { mark('o:' + page, JSON.stringify(topSections().map(e => e.dataset.hzSec))); }
     function move(el, dir) {
-        const sibs = topSections().filter(x => x.parentElement === el.parentElement);
+        const sibs = topSections().filter(x => x.parentElement === el.parentElement && secState(x) !== '2');
         const i = sibs.indexOf(el), j = i + dir;
-        if (j < 0 || j >= sibs.length) return;
+        if (j < 0 || j >= sibs.length) { msg(dir < 0 ? 'Це вже найвищий блок' : 'Це вже найнижчий блок'); return; }
         if (dir < 0) sibs[j].before(el); else sibs[j].after(el);
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         saveOrder();
     }
     function toggleHide(el) {
-        const k = 'x:' + page + ':' + el.dataset.hzSec;
         const hid = !el.classList.contains('hz-hidden');
         el.classList.toggle('hz-hidden', hid);
-        mark(k, hid ? '1' : '');
+        mark('x:' + page + ':' + el.dataset.hzSec, hid ? '1' : null);
         decorate(el);
+        msg(hid ? 'Розділ прихований для відвідувачів (ви його бачите блідим). Не забудьте «Зберегти».' : 'Розділ знову видно. Не забудьте «Зберегти».');
     }
     function decorate(el) {
         let t = el.querySelector(':scope > .hz-tools'); if (t) t.remove();
         t = document.createElement('div'); t.className = 'hz-tools';
         const isB = !!el.dataset.hzBlock, hid = el.classList.contains('hz-hidden');
-        t.innerHTML = (isB ? '<button data-a="edit">✏️ Блок</button>' : '') + '<button data-a="up" title="Вище">↑</button><button data-a="down" title="Нижче">↓</button>' +
-            '<button data-a="hide">' + (hid ? '👁 Показати' : '🙈 Сховати') + '</button><button data-a="add">➕ Блок нижче</button>';
+        t.innerHTML = (isB ? '<button data-a="edit">✏️ Змінити</button><button data-a="dup" title="Копія блоку">⧉</button>' : '') +
+            '<button data-a="up" title="Вище">↑</button><button data-a="down" title="Нижче">↓</button>' +
+            '<button data-a="hide" title="' + (hid ? 'Показати відвідувачам' : 'Сховати від відвідувачів') + '">' + (hid ? '👁 Показати' : '🙈') + '</button>' +
+            '<button data-a="del" class="del" title="Видалити">🗑</button><button data-a="add" title="Новий блок нижче">➕ Блок</button>';
         t.onclick = e => {
             const b = e.target.closest('button[data-a]'); if (!b) return;
             e.preventDefault(); e.stopPropagation();
-            ({ edit: () => editBlock(el), up: () => move(el, -1), down: () => move(el, 1), hide: () => toggleHide(el), add: () => addBlock(el.dataset.hzSec) })[b.dataset.a]();
+            ({ edit: () => editBlock(el), dup: () => dupBlock(el), up: () => move(el, -1), down: () => move(el, 1), hide: () => toggleHide(el), del: () => delSection(el), add: () => addBlock(el.dataset.hzSec) })[b.dataset.a]();
         };
         el.appendChild(t);
+        const nav = [...document.querySelectorAll('nav,.navbar,#navbar,.nav')].find(n => /fixed|sticky/.test(getComputedStyle(n).position));
+        const nb = nav ? nav.getBoundingClientRect().bottom : 0;
+        if (nb > 0 && el.getBoundingClientRect().top + scrollY < nb + 10) t.style.top = (nb + 8) + 'px';
     }
 
     async function save() {
         if (!Object.keys(changed).length) { msg('Немає змін'); return; }
-        msg('Зберігаю…');
+        const sb = document.getElementById('hzSave'); sb.disabled = true;
+        msg('Зберігаю… (якщо сервер спав — до хвилини)');
         try {
             let cur = null;
-            try { const r = await fetch(API + '/api/site-content', { cache: 'no-store' }); if (r.ok) cur = await r.json(); } catch (e) {}
-            if (!cur || typeof cur !== 'object') { msg('Сервер не відповів — спробуйте «Зберегти» ще раз за хвилину'); return; }
+            for (let i = 0; i < 3 && !cur; i++) {
+                try { const r = await fetch(API + '/api/site-content', { cache: 'no-store' }); if (r.ok) cur = await r.json(); } catch (e) {}
+                if (!cur) await new Promise(r => setTimeout(r, 4000));
+            }
+            if (!cur || typeof cur !== 'object') { msg('Сервер не відповів — натисніть «Зберегти» ще раз за хвилину. Зміни не втрачено.'); return; }
             const all = Object.assign({}, cur, changed);
             Object.keys(changed).forEach(k => { if (changed[k] === null) delete all[k]; });
             const r = await fetch(API + '/api/admin/site-content', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ staffToken: creds.staffToken, content: all }) });
             const j = await r.json().catch(() => ({}));
-            if (r.ok && j.success) { Object.keys(changed).forEach(k => delete changed[k]); document.getElementById('hzSave').textContent = '💾 Зберегти (0)'; msg('✅ Збережено — зміни вже на сайті'); }
-            else if (r.status === 403) msg('Зберігати може лише адміністратор — увійдіть у кабінет з логіном і паролем адміністратора');
+            if (r.ok && j.success) { content = all; Object.keys(changed).forEach(k => delete changed[k]); sb.textContent = '💾 Зберегти (0)'; sb.classList.remove('dirty'); msg('✅ Збережено — зміни вже на сайті'); }
+            else if (r.status === 403) msg('Сесія закінчилась — вийдіть і увійдіть у кабінет знову, потім «Зберегти». Зміни на цій сторінці не втрачено.');
             else msg(j.error || 'Не вдалося зберегти');
-        } catch (e) { msg('Немає зв’язку із сервером'); }
+        } catch (e) { msg('Немає зв’язку із сервером — спробуйте ще раз. Зміни не втрачено.'); }
+        finally { sb.disabled = false; }
+    }
+    function underPoint(e, sel) {
+        if (!e.clientX && !e.clientY) return null;
+        return document.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches && x.matches(sel) && !blocked(x)) || null;
     }
     function startEdit() {
         editing = true;
         editCss();
         document.body.classList.add('hz-edit');
-        topSections().forEach(el => { el.style.display = ''; decorate(el); });
-        document.querySelectorAll('[data-hz-empty="1"]').forEach(el => { el.style.display = ''; });
+        const intro = document.getElementById('introOverlay'); if (intro) intro.remove();
+        topSections().forEach(el => { if (el.dataset.hzOurHide && secState(el) !== '2') { el.style.display = ''; delete el.dataset.hzOurHide; } if (secState(el) !== '2') decorate(el); });
+        document.querySelectorAll('[data-hz-empty="1"],img[data-hz-off="1"]').forEach(el => { el.style.display = ''; });
         const bar = document.createElement('div'); bar.id = 'hzCmsBar';
-        bar.innerHTML = '<b>✏️ Редагування</b><span id="hzMsg">Натисніть текст, фото чи посилання, щоб змінити. Кнопки ↑ ↓ 🙈 ➕ — у кутку кожного блоку.</span><span class="sp"></span>' +
+        bar.innerHTML = '<b>✏️ Редагування</b><span id="hzMsg">Натисніть на текст, фото чи кнопку, щоб змінити. У кутку кожного розділу: ↑ ↓ 🙈 🗑 ➕.</span>' +
+            '<button class="gh" id="hzView" title="Натискання працюють як у звичайного відвідувача (меню, вкладки)">👆 Перегляд</button>' +
+            '<button class="gh" id="hzSeo">🔎 Гугл</button><button class="gh" id="hzRestore" style="display:none"></button>' +
             '<button class="gh" id="hzAdd">➕ Блок у кінець</button><button class="pri" id="hzSave">💾 Зберегти (0)</button>' +
-            '<button class="gh" id="hzExit">Вийти</button>';
+            '<button class="gh" id="hzUndo" title="Відкинути все незбережене">↶ Скасувати</button><button class="gh" id="hzExit">Вийти</button>';
         document.body.appendChild(bar);
-        document.body.style.paddingBottom = '76px';
+        document.body.style.paddingBottom = (bar.offsetHeight + 16) + 'px';
         document.getElementById('hzSave').onclick = save;
         document.getElementById('hzAdd').onclick = () => addBlock('');
-        document.getElementById('hzExit').onclick = () => { if (Object.keys(changed).length && !confirm('Є незбережені зміни. Вийти без збереження?')) return; location.hash = ''; location.reload(); };
+        document.getElementById('hzSeo').onclick = editSeo;
+        document.getElementById('hzRestore').onclick = restoreDialog;
+        document.getElementById('hzView').onclick = e => { preview = !preview; e.currentTarget.classList.toggle('on', preview); document.body.classList.toggle('hz-view', preview); msg(preview ? 'Режим перегляду: меню й кнопки працюють як на сайті. Натисніть «👆 Перегляд» ще раз, щоб редагувати.' : 'Режим редагування.'); };
+        document.getElementById('hzUndo').onclick = () => { if (!Object.keys(changed).length) { msg('Немає незбережених змін'); return; } if (!confirm('Відкинути всі незбережені зміни на цій сторінці?')) return; Object.keys(changed).forEach(k => delete changed[k]); location.reload(); };
+        document.getElementById('hzExit').onclick = () => { if (Object.keys(changed).length && !confirm('Є незбережені зміни. Вийти без збереження?')) return; Object.keys(changed).forEach(k => delete changed[k]); history.replaceState(null, '', location.pathname + location.search); location.reload(); };
+        document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'ы' || e.key === 'і') && !document.getElementById('hzCmsDlg')) { e.preventDefault(); save(); } });
         document.addEventListener('click', e => {
-            if (blocked(e.target)) return;
+            if (blocked(e.target) || preview) return;
             const blk = e.target.closest('.hz-block');
             if (blk) { e.preventDefault(); e.stopPropagation(); editBlock(blk); return; }
             const av = e.target.closest('[data-team-avatar]'), dip = e.target.closest('[data-team-diploma]');
@@ -368,24 +614,31 @@
                 const key = av ? 'team' + n + '.photo' : 'team' + n + '.diploma';
                 return uploadFile(av ? 'image/*' : 'image/*,application/pdf', (url, p) => {
                     if (av) { av.textContent = ''; av.style.backgroundImage = "url('" + p + "')"; av.style.backgroundSize = 'cover'; av.style.backgroundPosition = 'center'; }
-                    else dip.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener" style="color:#20c997">📎 Диплом / сертифікат</a>';
+                    else dip.innerHTML = '<a href="' + esc(url) + '" target="_blank" rel="noopener" style="color:#20c997">📎 Диплом / сертифікат</a>';
                     mark(key, url);
                 }, key);
             }
-            const img = (e.target.tagName === 'CANVAS' && e.target.parentElement && e.target.parentElement.querySelector(':scope > img[data-hz-i]')) || e.target.closest('img[data-hz-i]');
-            if (img) { e.preventDefault(); e.stopPropagation(); return uploadFile('image/*', (url, p) => { img.src = p; mark(img.dataset.hzI, url); }, 'img_' + page); }
             const t = e.target.closest('[data-hz-t]');
-            if (t) { e.preventDefault(); e.stopPropagation(); return editText(t); }
+            if (t && !t.hasAttribute('data-hz-i')) { e.preventDefault(); e.stopPropagation(); return editText(t); }
+            const im = e.target.closest('img[data-hz-i]') || underPoint(e, 'img[data-hz-i]');
+            if (im) { e.preventDefault(); e.stopPropagation(); return editImg(im); }
             const a = e.target.closest('a[data-hz-h]');
             if (a) { e.preventDefault(); e.stopPropagation(); return editLinkOnly(a); }
+            const g = e.target.closest('[data-hz-g]');
+            if (g) { e.preventDefault(); e.stopPropagation(); return dialog('🖼 Фонове фото', [{ k: 'g', label: 'Фото', type: 'img', v: unpack(content[g.dataset.hzG]).u || '' }], o => setBg(g, o.g)); }
+            const any = e.target.closest('a,button');
+            if (any) { e.preventDefault(); e.stopPropagation(); msg('Цей вміст підтягується автоматично (новини, відгуки, списки) — він змінюється у відповідному розділі кабінету. Щоб натиснути як відвідувач — «👆 Перегляд».'); }
         }, true);
         window.addEventListener('beforeunload', e => { if (Object.keys(changed).length) { e.preventDefault(); e.returnValue = ''; } });
+        hiddenApply();
+        if (moved.length) { moved.forEach(([from, to]) => { if (content[from] != null) { const v = content[from]; mark(from, null); mark(to, v); } }); msg('Сторінка змінилась після останнього редагування — ваші тексти перенесено на правильні місця. Натисніть «Зберегти».'); }
     }
 
     async function boot() {
         tagAll();
         blockCss();
         try { const r = await fetch(API + '/api/site-content', { cache: 'no-store' }); if (r.ok) content = await r.json(); } catch (e) {}
+        if (!content || typeof content !== 'object') content = {};
         applyTheme(J('theme', null));
         if (isP) {
             const pg = (J('pages', []) || []).find(x => x.slug === slug);
@@ -394,6 +647,7 @@
             else if (h && !wantEdit) h.textContent = 'Сторінку не знайдено';
         }
         applyAll();
+        applyMeta();
         if (wantEdit) startEdit();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
