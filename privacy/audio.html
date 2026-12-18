@@ -15,9 +15,9 @@ nav a{margin-right:14px}table{border-collapse:collapse;width:100%;font-size:14px
 
 <h2>2. Головне коротко</h2>
 <ul>
-<li>Ваша музика, записи, проєкти, плейлисти й налаштування залишаються на вашому комп’ютері. Ми їх не бачимо й нікуди не надсилаємо.</li>
+<li>Аудіозаписи, відеофайли, плейлисти й налаштування зберігаються на вашому комп’ютері. Додаткові мережеві функції описано нижче.</li>
 <li>Облікових записів у програмі немає. Імені, телефону, пошти чи геолокації програма не збирає.</li>
-<li>Через інтернет програма передає лише те, що потрібно для ключа Преміуму, пробного періоду й реклами (розділ 3).</li>
+<li>Мережа потрібна для ключа Преміуму, пробного періоду, реклами та додаткових функцій за вашим вибором (розділ 3).</li>
 <li>Ми не продаємо персональні дані й не передаємо їх для чужого маркетингу.</li>
 </ul>
 
@@ -27,10 +27,13 @@ nav a{margin-right:14px}table{border-collapse:collapse;width:100%;font-size:14px
 <tr><td>Аудіофайли, бібліотека, теги, обкладинки, плейлисти, проєкти, записи з мікрофона, налаштування</td><td>Робота плеєра, редактора й мультитреку</td><td>Обробка лише на вашому пристрої; нам не передаються</td><td>Доки ви їх не видалите. Бібліотека й налаштування — у теці %APPDATA%\HertzAudio, записи — у «Документи\Hertz Audio Studio\Записи»</td></tr>
 <tr><td>Ключ Преміуму, знеособлений ідентифікатор комп’ютера (частина хешу SHA-256 від ідентифікатора Windows; сам ідентифікатор не передається), назва комп’ютера, дата активації й строк дії</td><td>Перевірка ключа й обмеження «один ключ — до 2 комп’ютерів»; захист від зловживань</td><td>Виконання договору (публічної оферти) — ст. 11 Закону № 2297-VI; ст. 6(1)(b) GDPR</td><td>Протягом дії ключа й 12 місяців після його завершення</td></tr>
 <tr><td>Знеособлений ідентифікатор комп’ютера й позначка пробного періоду</td><td>Надання пробного періоду на 1 день один раз на комп’ютер</td><td>Законний інтерес — запобігання повторному отриманню пробного періоду; ст. 6(1)(f) GDPR</td><td>12 місяців від початку пробного періоду</td></tr>
-<tr><td>Дані оплати на сайті: ідентифікатор Telegram, сума, дата, статус оплати, виданий ключ</td><td>Продаж підписки, видача ключа, облік доходу ФОП</td><td>Виконання договору; виконання обов’язку за законом (податковий облік)</td><td>3 роки (1095 днів) — строк зберігання первинних документів за ст. 44.3 Податкового кодексу України</td></tr>
+<tr><td>Дані оплати на сайті (за наявності — ідентифікатор Telegram і вказана електронна адреса), сума, дата, статус оплати, виданий ключ</td><td>Продаж підписки, видача ключа, облік доходу ФОП</td><td>Виконання договору; виконання обов’язку за законом (податковий облік)</td><td>3 роки (1095 днів) — строк зберігання первинних документів за ст. 44.3 Податкового кодексу України</td></tr>
 <tr><td>IP-адреса й технічні відомості браузера під час завантаження банерів і сторінки реклами з nadiya.pp.ua</td><td>Показ банерів і реклами в безкоштовній версії</td><td>Законний інтерес — безкоштовна версія існує завдяки рекламі</td><td>Журнали сервера сайту — до 30 днів</td></tr>
 </table>
 <p><b>Мікрофон</b> вмикається лише тоді, коли ви самі починаєте запис. Запис зберігається у файл на вашому комп’ютері. Доступ можна вимкнути в Параметрах Windows → Конфіденційність і захист → Мікрофон.</p>
+<p><b>Тексти й розпізнавання.</b> Якщо увімкнути пошук, LRCLIB отримає назву треку, ім’я виконавця, тривалість та альбом, якщо він відомий. Ці дані можуть походити з назви файла. Вимкнути автоматичний пошук можна у вікні «Текст пісні». Після окремої згоди програма завантажить модель Whisper з Hugging Face. Розпізнавання відбувається на комп’ютері. Аудіофайл залишається на пристрої.</p>
+<p>Якщо ви обрали доставку ключа в Telegram, сайт зберігає випадковий код прив’язки в поточній вкладці на строк до 15 хвилин. Сервер пов’язує його з приватним чатом бота. Після створення рахунку код не можна використати повторно.</p>
+<p><b>Кліпи.</b> Чернетка, шляхи до матеріалів і результати зберігаються локально. Платна генерація для повнолітніх працює після окремого підтвердження. Запит із вашим ключем надходить безпосередньо до вибраного сервісу Google Gemini або OpenAI. За замовчуванням ключі діють до закриття студії. За вашим вибором Windows шифрує ключ окремо для кожного сервісу та зберігає його у файлі .dpapi в теці даних програми для вашого облікового запису. У вікні «Ключ API» можна змінити або видалити ключ. Видалення копії з ПК не скасовує ключ у постачальника. Для плану передаються задум, слова та час сцен, для генерації кадрів — описи й параметри. Програма не записує ключ до проєкту. Зовнішні сервіси отримують IP-адресу й обробляють запити за своїми умовами. Оплата API окрема від Преміуму та підписки ChatGPT. Збережені окремо файли MP4 та LRC користувач видаляє самостійно.</p>
 <p><b>«Слухати на телефоні»</b> — лише коли ви самі вмикаєте цю функцію, програма запускає сервер у вашій домашній мережі (порт 8765) і показує QR-код із випадковим ключем. Через інтернет нічого не передається; вимкнення функції зупиняє сервер.</p>
 <p><b>Аналітики, відстеження помилок і збору статистики використання в програмі немає.</b></p>
 
@@ -80,9 +83,12 @@ nav a{margin-right:14px}table{border-collapse:collapse;width:100%;font-size:14px
 <h2>1. Controller</h2>
 <p>The data controller is Andrii Herts, a Ukrainian sole proprietor trading as Hertz Electronics (tax ID 3047713272), Kropyvnytskyi, Ukraine. Contact for any data matter: <a href="mailto:andriyherts@gmail.com">andriyherts@gmail.com</a>. This policy follows the Law of Ukraine "On Personal Data Protection" No. 2297-VI and, for users in the European Union, the GDPR. It covers the Windows app "Hertz Audio Studio" (Microsoft Store and website versions).</p>
 <h2>2. In short</h2>
-<ul><li>Your music, recordings, projects, playlists and settings stay on your computer. We never see or receive them.</li>
+<ul><li>Your audio, video files, playlists and settings stay on your computer. Optional network features are described below.</li>
 <li>There are no accounts. The app does not collect your name, phone, e-mail or location.</li>
-<li>The app only sends what is needed for the Premium key, the free trial and ads (section 3).</li>
+<li>Network features include Premium activation, the free trial, ads and the optional services described below.</li>
+<li>When enabled in Lyrics, LRCLIB lookup sends title, artist, duration and album if known. Metadata may come from a filename. A separate confirmation downloads Whisper from Hugging Face. Audio recognition runs locally.</li>
+<li>Optional Telegram key delivery links the private bot chat to a random code in the checkout tab. The code is valid for 15 minutes and cannot be used again after an invoice is created.</li>
+<li>Video drafts, source paths and results are stored locally. Optional paid generation for adults sends your API key directly to the selected provider, Google or OpenAI, with a brief, lyrics and scene timings for planning, or descriptions and settings for individual shots. By default, keys last until the studio closes. If you opt in, Windows encrypts each key for your user account and saves it in a separate .dpapi file in the application data folder. Change or remove it in API key settings. Local removal does not revoke a provider key. External providers receive your IP address and handle requests under their terms. API charges are separate from Premium and ChatGPT subscriptions. Delete exported MP4 and LRC files separately.</li>
 <li>We do not sell personal data.</li></ul>
 <h2>3. Data, purposes and legal bases</h2>
 <table>

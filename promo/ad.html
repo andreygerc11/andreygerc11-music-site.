@@ -50,7 +50,7 @@ button{font:inherit;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
   var lg=(q.get('lang')||'uk')==='uk'?'uk':'en', v=document.getElementById('vid'), set=false;
   function put(src){if(set)return;set=true;v.src=src;var p=v.play();if(p&&p.catch)p.catch(function(){window.adBad=true})}
   setTimeout(function(){put('video/pro_'+lg+'.mp4')},2500);
-  fetch('videos.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var a=j[lg]||j.en||[];if(a.length)put(a[Math.floor(Math.random()*a.length)])}).catch(function(){put('video/pro_'+lg+'.mp4')});
+  fetch('videos.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var a=j[(q.get('app')==='audio'?'audio_':'')+lg]||j[lg]||j.en||[];if(a.length)put(a[Math.floor(Math.random()*a.length)])}).catch(function(){put('video/pro_'+lg+'.mp4')});
   var n=0;(function ping(){var a=window.pywebview&&window.pywebview.api;if(a&&a.ready){a.ready()}else if(n++<60){setTimeout(ping,500)}})();
 })();
 </script>
@@ -75,12 +75,16 @@ button{font:inherit;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
 <script>
 (function(){
   var q=new URLSearchParams(location.search), uk=(q.get('lang')||'uk')==='uk', reward=q.get('mode')==='reward';
-  var tag=document.getElementById('tag'), c=document.getElementById('close');
+  var tag=document.getElementById('tag'), c=document.getElementById('close'), AU=q.get('app')==='audio';
+  if(AU){
+    tag.textContent=uk?'Реклама · плеєр Аудіо Студії безкоштовний завдяки рекламі':'Advertisement · the Audio Studio player is free thanks to ads';
+    document.getElementById('buy').textContent=uk?'Прибрати рекламу — 550 ₴/міс':'Remove ads — 550 UAH/month';
+  }
   if(!uk){
     document.documentElement.lang='en';
     document.title='Advertisement';
-    tag.textContent='Advertisement · Torent is free thanks to ads';
-    document.getElementById('buy').textContent='Remove ads — $3.89/month';
+    if(!AU){tag.textContent='Advertisement · Torent is free thanks to ads';
+    document.getElementById('buy').textContent='Remove ads — $3.89/month';}
     document.getElementById('hint').textContent='Tired of ads? A subscription removes them completely.';
   }
   function api(){return window.pywebview&&window.pywebview.api}
@@ -88,7 +92,7 @@ button{font:inherit;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
   a.querySelector('img').src=uk?'ad_partner.png':'ad_partner_en.png';
   a.querySelector('b').textContent=uk?'Пропозиція дня від партнерів':'Deal of the day from our partners';
   a.querySelector('span').textContent=uk?'Відкрити →':'Open →';
-  document.getElementById('buy').onclick=function(){if(api())api().buy();else location.href='https://nadiya.pp.ua/buy.html?p=torrent'+(uk?'':'&lang=en')};
+  document.getElementById('buy').onclick=function(){if(api())api().buy();else location.href='https://nadiya.pp.ua/buy.html?p='+(AU?'audio':'torrent')+(uk?'':'&lang=en')};
   if(!reward){
     var left=parseInt(q.get('delay'))||5;
     var lbl=function(){c.textContent=(uk?'Закрити':'Close')+(left>0?' ('+left+')':'');c.disabled=left>0};
@@ -99,6 +103,8 @@ button{font:inherit;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
   }
   var NAMES={uk:{create:'Створення торентів',player:'Вбудований плеєр',theme:'Преміальні теми',seq:'Дивитися під час завантаження',catalog:'Каталог законних торентів',search:'Пошук торентів',speed:'Розумна швидкість',after:'Дія після завантаження',analysis:'Детальний аналіз роздачі'},
     en:{create:'Torrent creation',player:'Built-in player',theme:'Premium themes',seq:'Watch while downloading',catalog:'Legal torrent catalog',search:'Torrent search',speed:'Smart speed',after:'Action after download',analysis:'Detailed swarm analysis'}};
+  if(AU)NAMES={uk:{export_hq:'Експорт у високій якості',nr:'Шумоподавлення',spectro:'Спектрограма',lufs:'Нормалізація гучності LUFS',stretch:'Темп і тон',karaoke:'Караоке',fx_pro:'Професійні ефекти',eq_custom:'Власні пресети еквалайзера',crossfade:'Плавні переходи',dsp_player:'Ефекти плеєра',tracks_unlimited:'Більше доріжок',share:'Ефір',themes:'Кольорові теми оформлення'},
+    en:{export_hq:'High-quality export',nr:'Noise reduction',spectro:'Spectrogram',lufs:'LUFS loudness normalization',stretch:'Tempo and pitch',karaoke:'Karaoke',fx_pro:'Pro effects',eq_custom:'Custom EQ presets',crossfade:'Crossfade',dsp_player:'Player effects',tracks_unlimited:'More tracks',share:'Air',themes:'Color themes'}};
   var f=q.get('f')||'', name=(NAMES[uk?'uk':'en'][f])||(uk?'функція Pro':'Pro feature');
   document.getElementById('hint').textContent=uk?'Після перегляду вікно закриється само. Не хочете дивитися рекламу? Оформіть Pro.':"The window closes by itself after the video. Don't want to watch ads? Get Pro.";
   var v=document.getElementById('vid'), bar=document.getElementById('prog'), vb=document.getElementById('vbox');
