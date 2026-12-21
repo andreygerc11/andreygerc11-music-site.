@@ -329,6 +329,7 @@
         .hz-tools button:hover{background:#20c99733}.hz-tools button.del{color:#fca5a5}
         #hzCmsBar{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#0c1512;border-top:2px solid #20c997;color:#e8fff7;
           font:600 14px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;gap:8px;align-items:center;padding:8px 12px;flex-wrap:wrap}
+        #hzCmsBar{max-height:38dvh;overflow:auto}
         #hzCmsBar b{color:#20c997}#hzCmsBar .sp{flex:1}#hzMsg{font-weight:500;opacity:.9;min-width:200px;flex:1}
         #hzCmsBar button{font:inherit;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
         #hzCmsBar .pri{background:#20c997;color:#04140f}#hzCmsBar .pri.dirty{background:#f59e0b}#hzCmsBar .gh{background:transparent;color:#8fe6cb;border:1px solid #20c99755}#hzCmsBar .gh.on{background:#20c99733}
@@ -967,6 +968,33 @@
             '<button class="gh" id="hzSeo">🔎 Гугл</button><button class="gh" id="hzRestore" style="display:none"></button>' +
             '<button class="gh" id="hzAdd">➕ Блок у кінець</button><button class="pri" id="hzSave">💾 Зберегти (0)</button>' +
             '<button class="gh" id="hzBackup">Завантажити чернетку</button><button class="gh" id="hzUndo" title="Відкинути все незбережене">↶ Скасувати</button><button class="gh" id="hzExit">Вийти</button>';
+        if (isP) {
+            const settings = document.createElement('button');
+            settings.className = 'gh';
+            settings.textContent = 'Назва й посилання';
+            settings.onclick = () => {
+                const pages = J('pages',[]);
+                const pg = pages.find(p => p.slug === slug);
+                if (!pg) return msg('Створіть сторінку в панелі керування.');
+                dialog('Налаштування сторінки',[
+                    {k:'title',label:'Назва',v:pg.title},
+                    {k:'listed',type:'select',label:'Посилання внизу головної',v:pg.listed ? 'yes' : 'no',opts:[['no','Лише за прямим посиланням'],['yes','Показувати на головній']]}
+                ],o => {
+                    if (!o.title.trim() || o.title.trim().length > 100) return msg('Введіть назву до 100 символів.');
+                    pg.title = o.title.trim();
+                    pg.listed = o.listed === 'yes';
+                    document.getElementById('hzTitle').textContent = pg.title;
+                    document.title = pg.title + ' | Надія';
+                    mark('pages',JSON.stringify(pages));
+                });
+            };
+            bar.appendChild(settings);
+        }
+        const back = document.createElement('button');
+        back.className = 'gh';
+        back.textContent = 'До панелі';
+        back.onclick = () => { if (!document.getElementById('hzSave').disabled) location.assign('/doctor-dashboard.html'); };
+        bar.appendChild(back);
         document.body.appendChild(bar);
         document.body.style.paddingBottom = (bar.offsetHeight + 16) + 'px';
         document.getElementById('hzSave').onclick = save;
@@ -1020,10 +1048,24 @@
     function applyEverything() {
         applyTheme(J('theme', null));
         if (isP) {
-            const pg = (J('pages', []) || []).find(x => x.slug === slug);
+            const pages = J('pages',[]);
+            const pg = Array.isArray(pages) && pages.find(x => x && x.slug === slug);
             const h = document.getElementById('hzTitle');
             if (pg) { document.title = pg.title + ' | Надія'; if (h) h.textContent = pg.title; }
             else if (h && !wantEdit) h.textContent = 'Сторінку не знайдено';
+        }
+        const links = document.getElementById('siteExtraPages');
+        if (links) {
+            links.replaceChildren();
+            const pages = J('pages',[]);
+            if (Array.isArray(pages)) for (const p of pages) {
+                if (p?.listed !== true || !/^[a-z0-9_-]{1,40}$/i.test(p.slug) || !p.title) continue;
+                const a = document.createElement('a');
+                a.href = '/p.html?s=' + p.slug;
+                a.textContent = p.title;
+                links.appendChild(a);
+            }
+            links.hidden = !links.childElementCount;
         }
         applyAll();
         applyMeta();
@@ -1049,7 +1091,7 @@
             baseline = {...fresh};
             try {
                 const draft = JSON.parse(sessionStorage.getItem(draftKey));
-                if (draft?.changed && confirm('Відновити неопубліковану чернетку цієї сторінки?')) {
+                if (draft?.changed && (draft.created || confirm('Відновити неопубліковану чернетку цієї сторінки?'))) {
                     for (const [k,v] of Object.entries(draft.changed)) {
                         baseline[k] = draft.expected[k];
                         changed[k] = v;

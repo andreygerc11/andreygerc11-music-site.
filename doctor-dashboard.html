@@ -121,6 +121,14 @@
         .btn-reject { background: transparent; border-color: #ff4d4d; color: #ff4d4d; }
         .btn-reject:hover { background: #ff4d4d; color: #fff; }
         #sitePane .page-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr)); gap:12px; margin:12px 0 28px }
+        #newPage { padding:18px; margin:18px 0; border:1px solid var(--border-color);border-radius:14px }
+        #newPage summary { cursor:pointer;color:var(--accent);font-weight:700 }
+        #newPage form { margin-top:16px;display:grid;gap:14px }
+        #newPage label { display:grid;gap:6px;font-size:.94rem;line-height:1.5 }
+        #newPage input:not([type=checkbox]),#newPage textarea { min-width:0;width:100%;padding:12px;background:#111c1b;color:white;border:1px solid #53716b;border-radius:9px;font:inherit }
+        #newPage button { border:none;justify-self:start;color:#102521;background:var(--accent);padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer }
+        #newPage button:disabled { opacity:.5;cursor:wait }
+        #newPage input[type=checkbox] { width:18px;height:18px;accent-color:var(--accent) }
         #sitePane h2 { font-size:1.35rem; margin-bottom:6px }
         #sitePane h3 { margin-top:24px; font-size:1rem }
         #sitePane p { color:var(--text-muted); line-height:1.55; font-size:.9rem }
@@ -174,6 +182,19 @@
             <section id="sitePane" style="display:none" aria-labelledby="siteTitle">
                 <h2 id="siteTitle">Сторінки сайту</h2>
                 <p>Виберіть сторінку й натисніть на текст чи фото для зміни. У режимі «Перегляд» перевірте результат. Натисніть «Зберегти», щоб зміни стали видимі всім.</p>
+                <details id="newPage">
+                    <summary>Створити сторінку</summary>
+                    <form id="newPageForm">
+                        <label>Назва<input id="pageName" maxlength="100" required placeholder="Наприклад, Перший візит"></label>
+                        <label>Коротка адреса<input id="pageSlug" maxlength="40" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="pershyi-vizyt" autocapitalize="none" spellcheck="false" aria-describedby="pageHint"></label>
+                        <p id="pageHint">Малі латинські літери, цифри, дефіс і підкреслення. Адресу після публікації зберігаємо, щоб посилання працювали.</p>
+                        <label>Текст першого блоку<textarea id="pageText" rows="5" maxlength="6000" required></textarea></label>
+                        <label style="display:flex;align-items:center"><input type="checkbox" id="pageListed">Додати посилання внизу головної сторінки</label>
+                        <p>Після збереження сторінка доступна за посиланням. Не розміщуйте приватні дані. До збереження чернетка лишається в цій вкладці.</p>
+                        <button id="createPage" type="submit" disabled>Відкрити чернетку в редакторі</button>
+                        <p id="pageFeedback" role="status"></p>
+                    </form>
+                </details>
                 <div id="sitePages"></div>
                 <p id="siteInfo" role="status"></p>
             </section>
@@ -282,7 +303,31 @@
             switchTab(doctorCreds.isAdmin ? 'site' : 'patients');
         }
 
+        let pageData = null;
+        document.getElementById('newPageForm').addEventListener('submit',e => {
+            e.preventDefault();
+            if (!doctorCreds?.isAdmin || !pageData) return;
+            const title = document.getElementById('pageName').value.trim();
+            const slug = document.getElementById('pageSlug').value.trim();
+            const text = document.getElementById('pageText').value.trim();
+            const listed = document.getElementById('pageListed').checked;
+            const feedback = document.getElementById('pageFeedback');
+            if (!title || !text || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(slug)) { feedback.textContent='Вкажіть назву, коротку адресу й текст.'; return; }
+            const pages = JSON.parse(pageData.pages || '[]');
+            const block = 'b:pg_' + slug;
+            const key = 'hz_draft_2:pg_' + slug;
+            if (pages.some(p => p.slug.toLowerCase() === slug) || block in pageData) { feedback.textContent = 'Ця адреса зайнята. Оберіть іншу.'; return; }
+            try {
+                if (sessionStorage.getItem(key)) { feedback.textContent='Чернетка з цією адресою вже є. Відкрийте її в переліку сторінок.'; return; }
+                const changes = {pages:JSON.stringify([...pages,{title,slug,listed}]), [block]:JSON.stringify([{id:Date.now().toString(36),type:'text',text}])};
+                sessionStorage.setItem(key,JSON.stringify({changed:changes,expected:{pages:pageData.pages ?? null,[block]:null},created:true}));
+                location.assign('/p.html?s=' + slug + '#edit');
+            } catch { feedback.textContent = 'Не вдалося зберегти чернетку у вкладці. Перевірте доступ до сховища браузера.'; }
+        });
+
         async function sitePages() {
+            pageData = null;
+            document.getElementById('createPage').disabled = true;
             const root = document.getElementById('sitePages');
             const info = document.getElementById('siteInfo');
             root.replaceChildren();
@@ -296,7 +341,7 @@
                     const label = document.createElement('strong');
                     label.textContent = title;
                     const links = document.createElement('div');
-                    for (const edit of [true, false]) {
+                    for (const edit of (name === 'Чернетки цієї вкладки' ? [true] : [true,false])) {
                         const a = document.createElement('a');
                         a.href = url + (edit ? '#edit' : '');
                         a.textContent = edit ? 'Редагувати' : 'Переглянути';
@@ -317,15 +362,25 @@
             try {
                 const response = await fetch(API + '/api/site-content', { cache: 'no-store' });
                 if (!response.ok) throw new Error();
-                const pages = JSON.parse((await response.json()).pages || '[]');
+                const data = await response.json();
+                const pages = JSON.parse(data.pages || '[]');
+                if (!Array.isArray(pages) || pages.some(p => !p || typeof p.slug !== 'string')) throw new Error();
                 if (root.firstChild !== first) return;
                 const extra = pages.filter(p => p && /^[a-z0-9_-]{1,40}$/i.test(p.slug)).map(p => [String(p.title || p.slug), '/p.html?s=' + p.slug]);
                 if (extra.length) group('Додаткові сторінки', extra);
+                const drafts = Object.keys(sessionStorage).filter(k => /^hz_draft_2:pg_[a-z0-9_-]{1,40}$/i.test(k)).map(k => k.slice('hz_draft_2:pg_'.length)).filter(slug => !pages.some(p => p.slug === slug));
+                if (drafts.length) group('Чернетки цієї вкладки', drafts.map(slug => [slug,'/p.html?s=' + slug]));
+                pageData = data;
+                document.getElementById('createPage').disabled = false;
                 info.textContent = '';
             } catch {
                 if (root.firstChild === first) info.textContent = 'Не вдалося завантажити додаткові сторінки. Відкрийте вкладку ще раз.';
             }
         }
+
+        window.addEventListener('pageshow',e => {
+            if (e.persisted) location.reload();
+        });
 
         function switchTab(tab) {
             if (tab === 'site' && !doctorCreds?.isAdmin) return;
