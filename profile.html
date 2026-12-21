@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex,nofollow">
+    <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://www.gstatic.com">
     <!-- Кабінет тепер один — як у застосунку «Надія»: чати з лікарем і адміністратором, медкарта, запис, документи -->
     <script>location.replace('/app/');</script>
     <meta charset="UTF-8">
@@ -187,8 +190,9 @@
                 </div>
                 <div class="form-group">
                     <label>Історія хвороби / скарги</label>
-                    <textarea id="fldMedicalHistory" placeholder="Опишіть, будь ласка, суть проблеми, перенесені травми чи операції, наявні діагнози — це допоможе лікарю підготуватися до консультації."></textarea>
+                    <textarea id="fldMedicalHistory" maxlength="5000" placeholder="Опишіть, будь ласка, суть проблеми, перенесені травми чи операції, наявні діагнози — це допоможе лікарю підготуватися до консультації."></textarea>
                 </div>
+                <label style="display:flex;align-items:flex-start;gap:10px;font-size:.9rem;line-height:1.55;margin:14px 0"><input id="historyConsent" type="checkbox" style="accent-color:#20c997;width:19px;height:19px;flex:none;margin-top:2px"><span>Даю ФОП Герц А. К. згоду на зберігання та обробку опису мого здоров’я для підготовки фахівців центру до консультації. Поле скарг необов’язкове. <a href="/privacy_policy.html" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Захист даних</a></span></label>
                 <button class="btn-action" id="saveProfileBtn"><i class="fas fa-save"></i> Зберегти дані</button>
                 <div id="saveStatus"></div>
             </div>
@@ -219,6 +223,7 @@
                         <div class="price">400 ₴</div>
                     </div>
                     <p style="font-size:.8rem;color:#999;margin:0 0 8px">Натискаючи «Записатися й оплатити», ви приймаєте умови <a href="/public_offer.html" target="_blank" style="color:#20c997">публічної оферти</a> і <a href="/privacy_policy.html" target="_blank" style="color:#20c997">Політики конфіденційності</a>.</p>
+                    <p style="margin-bottom:14px;line-height:1.5">До оплати перегляньте <a href="/public_offer.html" target="_blank" rel="noopener" style="color:var(--accent)">умови консультації та повернення коштів</a>.</p>
                     <button id="bookConsultBtn" class="btn-action"><i class="fas fa-calendar-plus"></i> Записатися й оплатити</button>
                 </div>
                 <div class="consult-list" id="consultList">
@@ -228,7 +233,7 @@
 
             <div class="settings-card">
                 <h2><i class="fas fa-file-medical"></i> Медичні документи</h2>
-                <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 0.9rem;">Виписки, епікризи та інші документи зберігаються у <strong>вашому власному</strong> Google Диску, в папці «Медичні документи» — ми не копіюємо файли на свій сервер. Лікар отримає доступ лише до цієї папки, після того як ви завантажите документ.</p>
+                <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 0.9rem;">Виписки, епікризи та інші документи зберігаються у <strong>вашому власному</strong> Google Диску, в папці «Медичні документи» — ми не копіюємо файли на свій сервер. За вашим окремим дозволом уповноважений одержувач отримає право перегляду вибраних файлів. Видалення посилання з кабінету не скасовує доступу на Диску.</p>
                 <button class="btn-outline" id="connectDriveBtn" style="margin-bottom: 20px;"><i class="fab fa-google-drive" style="color: #34a853;"></i> Підключити Google Диск</button>
                 <div id="uploadDocRow" style="display:none; margin-bottom: 20px;">
                     <div class="form-group">
@@ -236,6 +241,8 @@
                         <input type="file" id="docFileInput" accept="image/*,application/pdf" multiple>
                         <small style="display:block; color: var(--text-muted); margin-top: 6px; font-size: 0.8rem;">Можна вибрати кілька файлів чи фото одразу — з памʼяті телефона, галереї або Google Фото.</small>
                     </div>
+                    <label style="display:flex;align-items:flex-start;gap:10px;font-size:.9rem;line-height:1.55;margin:14px 0"><input id="fileConsent" type="checkbox" style="accent-color:#20c997;width:19px;height:19px;flex:none;margin-top:2px"><span>Погоджуюся завантажити вибрані документи на свій Google Диск і передати центру їхні назви та посилання для консультації. <a href="/privacy_policy.html" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Захист даних</a></span></label>
+                <label style="display:flex;gap:8px;margin:12px 0;overflow-wrap:anywhere"><input type="checkbox" id="shareConsent" style="width:20px;flex:none"> Дозволяю перегляд вибраних документів для andreygerc11@gmail.com</label>
                     <button class="btn-action" id="uploadDocBtn"><i class="fas fa-upload"></i> Завантажити на Диск</button>
                     <div id="uploadStatus" style="margin-top: 10px; font-size: 0.85rem; font-weight: 700;"></div>
                 </div>
@@ -248,8 +255,9 @@
                 <h2><i class="fas fa-star"></i> Залишити відгук</h2>
                 <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 0.9rem;">Ваш відгук з'явиться на головній сторінці після перевірки лікарем.</p>
                 <div class="form-group">
-                    <textarea id="fldReviewText" placeholder="Поділіться враженнями про консультацію чи роботу центру..."></textarea>
+                    <textarea id="fldReviewText" maxlength="1000" placeholder="Поділіться враженнями про консультацію чи роботу центру..."></textarea>
                 </div>
+                <label style="display:flex;align-items:flex-start;gap:10px;font-size:.9rem;line-height:1.55;margin:14px 0"><input id="publishConsent" type="checkbox" style="accent-color:#20c997;width:19px;height:19px;flex:none;margin-top:2px"><span>Дозволяю оприлюднити цей відгук на сайті без мого імені. У тексті не вказую медичних або контактних даних. <a href="/privacy_policy.html" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Захист даних</a></span></label>
                 <button class="btn-action" id="submitReviewBtn"><i class="fas fa-paper-plane"></i> Надіслати відгук</button>
                 <div id="reviewStatus" style="margin-top: 10px; font-size: 0.85rem; font-weight: 700;"></div>
             </div>
@@ -282,7 +290,7 @@
         if (currentUser && !currentUser.token) { localStorage.removeItem('hz_user'); currentUser = null; }
         const _fetch = window.fetch.bind(window);
         window.fetch = async (u, o) => {
-            if (typeof u === 'string' && u.indexOf(API) === 0 && currentUser && currentUser.token) {
+            if (typeof u === 'string' && u.startsWith(API + '/') && currentUser && currentUser.token) {
                 o = Object.assign({}, o); o.headers = Object.assign({}, o.headers, { Authorization: 'Bearer ' + currentUser.token });
                 const r = await _fetch(u, o);
                 if (r.status === 401) { localStorage.removeItem('hz_user'); safeRedirect('login'); }
@@ -469,6 +477,7 @@
                 document.getElementById('fldPhone').value = data.phone || '';
                 document.getElementById('fldBirthDate').value = data.birthDate || '';
                 document.getElementById('fldMedicalHistory').value = data.medicalHistory || '';
+                document.getElementById('fldMedicalHistory').defaultValue = data.medicalHistory || '';
 
                 renderConsultations(data.consultations || []);
                 renderDocuments(data.documents || []);
@@ -486,7 +495,7 @@
             }
             list.innerHTML = documents.slice().reverse().map(d => `
                 <div class="doc-item">
-                    <a href="${d.webViewLink || '#'}" target="_blank"><i class="fas fa-file-alt" style="color: var(--accent);"></i> ${(d.name || 'Документ').replace(/</g,'&lt;')}</a>
+                    <a href="https://drive.google.com/open?id=${encodeURIComponent(d.driveFileId || '')}" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-alt" style="color: var(--accent);"></i> ${(d.name || 'Документ').replace(/</g,'&lt;')}</a>
                     <span class="doc-date">${formatDate(d.uploadedAt)}</span>
                     <button type="button" class="doc-del" data-id="${String(d.id).replace(/[^0-9a-zA-Z_-]/g, '')}" title="Прибрати з медкартки" style="background:none;border:0;color:#ff6b6b;cursor:pointer;font-size:1rem;"><i class="fas fa-trash-alt"></i></button>
                 </div>
@@ -515,7 +524,6 @@
         // напряму туди з браузера, сервер бачить лише метадані.
         // ==========================================
         const DRIVE_CLIENT_ID = '724333690730-kjj7rl1tn72vq452flbdhb1ngq3q7dqd.apps.googleusercontent.com';
-        const DOCTOR_SHARE_EMAIL = 'andreygerc11@gmail.com'; // TODO: замінити на пошту клініки, якщо буде інша
         const MEDICAL_FOLDER_NAME = 'Медичні документи';
         let driveAccessToken = null;
         let driveFolderId = null;
@@ -564,7 +572,7 @@
         });
 
         // Завантаження ОДНОГО файлу на Google Диск + запис у профіль. Повертає true/false.
-        async function uploadOneDocument(file) {
+        async function uploadOneDocument(file,share) {
             const metadata = { name: file.name, parents: [driveFolderId] };
             const form = new FormData();
             form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
@@ -578,33 +586,33 @@
             const uploadData = await uploadRes.json();
             if (!uploadData.id) return false;
 
-            // Надаємо перегляд лікарю на цей конкретний файл (лише для нього, не для всього Диска).
-            try {
-                await fetch(`https://www.googleapis.com/drive/v3/files/${uploadData.id}/permissions`, {
-                    method: 'POST',
-                    headers: { 'Authorization': 'Bearer ' + driveAccessToken, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ role: 'reader', type: 'user', emailAddress: DOCTOR_SHARE_EMAIL })
-                });
-            } catch (shareErr) { /* документ усе одно збережеться, поділимось пізніше вручну за потреби */ }
-
-            await fetch(`${API}/api/patient/documents`, {
+            const registered = await fetch(`${API}/api/patient/documents`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     email: currentUser.email,
-                    name: file.name,
+                    name: file.name, healthConsent:true, shareWith:share ? 'andreygerc11@gmail.com' : null,
                     driveFileId: uploadData.id,
                     webViewLink: uploadData.webViewLink,
                     mimeType: uploadData.mimeType
                 })
             });
-            return true;
+            if (!registered.ok || !(await registered.json()).success) return false;
+            if (!share) return true;
+            const permission = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(uploadData.id)}/permissions?sendNotificationEmail=false`, {
+                method:'POST', headers:{Authorization:'Bearer ' + driveAccessToken,'Content-Type':'application/json'},
+                body:JSON.stringify({role:'reader',type:'user',emailAddress:'andreygerc11@gmail.com'})
+            });
+            return permission.ok;
         }
 
         document.getElementById('uploadDocBtn').addEventListener('click', async function() {
             const fileInput = document.getElementById('docFileInput');
             const statusEl = document.getElementById('uploadStatus');
+            if (!document.getElementById('fileConsent').checked) { statusEl.innerText = 'Підтвердьте згоду на завантаження.'; return; }
             const files = Array.from(fileInput.files || []);
+            const share = document.getElementById('shareConsent').checked;
+            if (files.length && share && !confirm('Надати andreygerc11@gmail.com право перегляду вибраних документів (' + files.length + ')?')) return;
             if (files.length === 0) { statusEl.style.color = '#ff4d4d'; statusEl.innerText = 'Оберіть файл (можна кілька)'; return; }
             if (!driveAccessToken || !driveFolderId) { statusEl.style.color = '#ff4d4d'; statusEl.innerText = 'Спочатку підключіть Google Диск'; return; }
 
@@ -616,7 +624,7 @@
                 statusEl.style.color = 'var(--text-muted)';
                 statusEl.innerText = `Завантаження ${i + 1} із ${files.length}: ${files[i].name}...`;
                 try {
-                    if (await uploadOneDocument(files[i])) ok++; else failed.push(files[i].name);
+                    if (await uploadOneDocument(files[i],share)) ok++; else failed.push(files[i].name);
                 } catch (e) { failed.push(files[i].name); }
             }
 
@@ -628,6 +636,8 @@
                 statusEl.innerText = `Завантажено ${ok} із ${files.length}. Не вдалося: ${failed.join(', ')}`;
             }
             fileInput.value = '';
+            document.getElementById('shareConsent').checked = false;
+            document.getElementById('fileConsent').checked = false;
             fetchPatientProfile();
             btn.disabled = false;
         });
@@ -635,6 +645,7 @@
         document.getElementById('submitReviewBtn').addEventListener('click', async function() {
             const textEl = document.getElementById('fldReviewText');
             const statusEl = document.getElementById('reviewStatus');
+            if (!document.getElementById('publishConsent').checked) { statusEl.innerText = 'Підтвердьте згоду на публікацію.'; return; }
             const text = textEl.value.trim();
             if (!text) { statusEl.style.color = '#ff4d4d'; statusEl.innerText = 'Введіть текст відгуку'; return; }
 
@@ -647,7 +658,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         email: currentUser.email,
-                        name: (document.getElementById('fldFullName').value || '').trim(),
+                        name: 'Пацієнт', publish:true,
                         text
                     })
                 });
@@ -663,6 +674,12 @@
 
         document.getElementById('saveProfileBtn').addEventListener('click', async function() {
             const statusEl = document.getElementById('saveStatus');
+            const field = document.getElementById('fldMedicalHistory');
+            const healthConsent = document.getElementById('historyConsent').checked;
+            if (field.value.trim() && field.value !== field.defaultValue && !healthConsent) {
+                statusEl.innerText = 'Підтвердьте згоду на обробку даних про здоров’я або очистьте поле.';
+                return;
+            }
             const originalText = this.innerHTML;
             this.innerHTML = 'Збереження...';
             this.disabled = true;
@@ -677,11 +694,13 @@
                         fullName: document.getElementById('fldFullName').value,
                         phone: document.getElementById('fldPhone').value,
                         birthDate: document.getElementById('fldBirthDate').value,
-                        medicalHistory: document.getElementById('fldMedicalHistory').value
+                        medicalHistory: field.value, healthConsent
                     })
                 });
                 if (!res.ok) throw new Error();
                 statusEl.style.color = '#4CAF50';
+                field.defaultValue = field.value;
+                document.getElementById('historyConsent').checked = false;
                 statusEl.innerText = '✅ Дані збережено';
                 setTimeout(() => { statusEl.innerText = ''; }, 3000);
             } catch (e) {
@@ -727,6 +746,6 @@
         });
     </script>
 <script src="bg.js"></script>
-<script src="/t.js" defer></script>
+
 </body>
 </html>

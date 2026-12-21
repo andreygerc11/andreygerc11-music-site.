@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex,nofollow">
+    <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://www.gstatic.com">
     <!-- Кабінет тепер один — як у застосунку «Надія»: чати з лікарем і адміністратором, медкарта, запис, документи -->
     <script>if (!/admin/i.test(location.search + location.hash)) location.replace('/app/#/login'); // ?admin — вхід адміністратора для редагування сайту</script>
     <meta charset="UTF-8">
@@ -139,7 +142,7 @@
     <div class="logo">ВХІД У <span>КАБІНЕТ</span></div>
     <p style="text-align:center; color:#aaa; font-size:0.82rem; margin:-18px 0 22px;">Єдиний вхід для пацієнтів і лікарів</p>
 
-    <form id="loginForm">
+    <form id="loginForm" method="post">
         <div class="input-group">
             <label>Email або логін</label>
             <input type="text" id="email" placeholder="email (пацієнт) або логін (лікар)" required autocomplete="username">
@@ -189,6 +192,11 @@
             const data = await res.json();
             const idVal = document.getElementById('email').value.trim();
             const passVal = document.getElementById('password').value;
+            if (data.success) {
+                sessionStorage.removeItem('nadiya_admin_creds');
+                sessionStorage.removeItem('nadiya_doctor_creds');
+                localStorage.removeItem('hz_wife_pass');
+            }
             if (data.success && data.role === 'admin') {
                 sessionStorage.setItem('nadiya_admin_creds', JSON.stringify({ login: idVal, staffToken: data.staffToken }));
                 sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify({ login: idVal, staffToken: data.staffToken, doctorName: data.doctorName || '', isAdmin: true }));
@@ -225,6 +233,8 @@
             });
             const data = await res.json();
             if (data.success) {
+                sessionStorage.removeItem('nadiya_admin_creds');
+                sessionStorage.removeItem('nadiya_doctor_creds');
                 localStorage.setItem('hz_user', JSON.stringify({ email: data.user.email, name: data.user.name || payload.name, status: data.user.status, token: data.token }));
                 window.location.href = 'profile';
             } else { alert('Помилка: ' + data.error); }
@@ -232,6 +242,6 @@
     }
 </script>
 <script src="bg.js"></script>
-<script src="/t.js" defer></script>
+
 </body>
 </html>

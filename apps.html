@@ -306,47 +306,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            cyan: '#00f2fe',
-                            blue: '#4facfe',
-                            purple: '#7f00ff',
-                            dark: '#080b11',
-                            card: '#0f172a'
-                        }
-                    },
-                    animation: {
-                        'float-slow': 'float 6s ease-in-out infinite',
-                        'float-medium': 'float 4s ease-in-out infinite',
-                        'float-fast': 'float 2.5s ease-in-out infinite',
-                        'pulse-glow': 'pulseGlow 2s infinite alternate',
-                        'wave-flow': 'waveFlow 8s linear infinite',
-                        'spin-slow': 'spin 15s linear infinite',
-                    },
-                    keyframes: {
-                        float: {
-                            '0%, 100%': { transform: 'translateY(0px) rotate(0deg)' },
-                            '50%': { transform: 'translateY(-15px) rotate(1.5deg)' },
-                        },
-                        pulseGlow: {
-                            '0%': { boxShadow: '0 0 15px rgba(0, 242, 254, 0.3), inset 0 0 15px rgba(0, 242, 254, 0.2)' },
-                            '100%': { boxShadow: '0 0 35px rgba(127, 0, 255, 0.7), inset 0 0 25px rgba(127, 0, 255, 0.4)' }
-                        },
-                        waveFlow: {
-                            '0%': { strokeDashoffset: '0' },
-                            '100%': { strokeDashoffset: '1000' }
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="stylesheet" href="/apps-ui.css?v=11">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <!-- Canvas & Visual Effects -->
@@ -1395,7 +1355,7 @@
     <!-- Interactive Canvas & Form Scripts -->
     <script>
         // Initialize Lucide Icons
-        lucide.createIcons();
+        window.lucide?.createIcons();
 
         // Canvas Cyberpunk Background Effect
         const canvas = document.getElementById('bgCanvas');
@@ -1538,7 +1498,7 @@
     finally { btn.disabled = false; btn.innerText = 'Відправити'; }
   });
 </script>
-<script src="/cms.js?v=9"></script>
-<script src="/t.js" defer></script>
+<script src="/cms.js?v=11"></script>
+<script src="/t.js?v=11" defer></script>
 </body>
 </html>

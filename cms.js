@@ -12,7 +12,15 @@
     const page = isP ? 'pg_' + slug : ((location.pathname.replace(/\/+$/, '/index').replace(/\.html$/, '').replace(/^\//, '') || 'index').replace(/[^a-zA-Z0-9_-]/g, '_'));
     const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT|SELECT|OPTION|SVG|PATH|CODE|PRE|IFRAME|VIDEO|AUDIO|CANVAS|TEMPLATE|HEAD|TITLE|META|LINK)$/;
     const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const safeUrl = u => { u = String(u || '').trim(); return /^(https?:\/\/|\/|#|tel:|mailto:|[\w.-]+\.html)/i.test(u) ? u : (u ? 'https://' + u.replace(/^[a-z]+:/i, '') : ''); };
+    const safeUrl = value => {
+        let raw = String(value || '').trim();
+        if (!raw || /[\x00-\x1f\\]/.test(raw)) return '';
+        if (/^[\w.-]+\.[a-z]{2,}(?:\/|$)/i.test(raw) && !/\.html?$/i.test(raw)) raw = 'https://' + raw;
+        try {
+            const u = new URL(raw,location.href);
+            return ['http:','https:','tel:','mailto:'].includes(u.protocol) && !u.username && !u.password ? raw : '';
+        } catch { return ''; }
+    };
 
     function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
     function domPath(el) {
@@ -214,9 +222,16 @@
             if (k.indexOf('a' + pre) === 0) { const el = findEl(k, 'data-hz-t', p.o, origH); if (el && !el.hasAttribute('data-cms')) applyTextVal(el, p); }
             else if (k.indexOf('i' + pre) === 0) { const el = findEl(k, 'data-hz-i', p.o, srcH); if (el) applyImgVal(el, p); }
             else if (k.indexOf('g' + pre) === 0) { const el = findEl(k, 'data-hz-g', p.o, srcH); if (el && p.u) el.style.backgroundImage = 'url("' + (p.u).replace(/"/g, '%22') + '")'; }
-            else if (k.indexOf('h' + pre) === 0 && content[k]) { const a = document.querySelector('[data-hz-h="' + k + '"]'); if (a) a.setAttribute('href', content[k]); }
+            else if (k.indexOf('h' + pre) === 0 && content[k]) { const a = document.querySelector('[data-hz-h="' + k + '"]'); if (a) a.setAttribute('href', safeUrl(content[k])); }
         });
-        document.querySelectorAll('[data-hz-t][data-cms]').forEach(el => { if (el.getAttribute('data-cms') in content && !content[el.getAttribute('data-cms')]) el.dataset.hzEmpty = '1'; });
+        document.querySelectorAll('[data-cms]').forEach(el => {
+            const v = content[el.getAttribute('data-cms')];
+            if (typeof v === 'string') { el.textContent = v; el.dataset.hzEmpty = v ? '' : '1'; }
+        });
+        document.querySelectorAll('[data-cms-img]').forEach(el => {
+            const u = content[el.getAttribute('data-cms-img')];
+            if (u && safeUrl(u)) el.src = u;
+        });
         blocks = J('b:' + page, []);
         if (!Array.isArray(blocks)) blocks = [];
         blocks.forEach(b => placeBlock(renderBlock(b), b.after));
@@ -248,11 +263,33 @@
 
     // ================= редагування =================
     let editing = false, preview = false;
-    const changed = {};
+    const changed = Object.create(null);
+    let baseline = {};
+    const draftKey = 'hz_draft_2:' + page;
+    function remember() {
+        const keys = Object.keys(changed);
+        const b = document.getElementById('hzSave');
+        if (b) {
+            b.textContent = 'Зберегти (' + keys.length + ')';
+            b.classList.toggle('dirty', !!keys.length);
+        }
+        try {
+            if (!keys.length) sessionStorage.removeItem(draftKey);
+            else sessionStorage.setItem(draftKey, JSON.stringify({ changed, expected: Object.fromEntries(keys.map(k => [k, baseline[k] ?? null])) }));
+        } catch { msg('Тимчасову копію зберегти не вдалося. Завантажте чернетку.'); }
+    }
+    function backup() {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(changed,null,2)],{type:'application/json'}));
+        a.download = page + '-draft.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href),1000);
+    }
     function mark(k, v) {
         changed[k] = v; if (v === null) delete content[k]; else content[k] = v;
-        const b = document.getElementById('hzSave'); if (b) { b.textContent = '💾 Зберегти (' + Object.keys(changed).length + ')'; b.classList.add('dirty'); }
-        msg('Є незбережені зміни — натисніть «Зберегти», щоб їх побачили всі.');
+        if ((baseline[k] ?? null) === v) delete changed[k];
+        msg(Object.keys(changed).length ? 'Є незбережені зміни' : 'Немає змін');
+        remember();
     }
     function msg(t) { const m = document.getElementById('hzMsg'); if (m) m.textContent = t; }
     function editCss() {
@@ -439,7 +476,7 @@
                     el.dataset.hzEmpty = v ? '' : '1';
                 }
             }
-            if (a && o.h.trim() !== (a.getAttribute('href') || '')) { a.setAttribute('href', o.h.trim()); mark(a.dataset.hzH, o.h.trim()); }
+            if (a && o.h.trim() !== (a.getAttribute('href') || '')) { const url = safeUrl(o.h); if (!url && o.h.trim()) return msg('Перевірте адресу посилання'); a.setAttribute('href', url); mark(a.dataset.hzH, url); }
             if (g) setBg(g, o.g);
         }, [canReset && { label: '↩ Повернути як було', run: () => {
             if (rich && el.__hzHtml != null) el.innerHTML = el.__hzHtml;
@@ -460,7 +497,7 @@
         const g = a.closest('[data-hz-g]');
         const f = [{ k: 'h', label: 'Куди веде (адреса)', v: a.getAttribute('href') || '' }];
         if (g) f.push({ k: 'g', label: 'Фонове фото', type: 'img', v: unpack(content[g.dataset.hzG]).u || '' });
-        dialog('🔗 Посилання', f, o => { if (o.h.trim() !== (a.getAttribute('href') || '')) { a.setAttribute('href', o.h.trim()); mark(a.dataset.hzH, o.h.trim()); } if (g) setBg(g, o.g); });
+        dialog('🔗 Посилання', f, o => { if (o.h.trim() !== (a.getAttribute('href') || '')) { const url = safeUrl(o.h); if (!url && o.h.trim()) return msg('Перевірте адресу посилання'); a.setAttribute('href', url); mark(a.dataset.hzH, url); } if (g) setBg(g, o.g); });
     }
     function editImg(im) {
         const k = im.dataset.hzI, isCms = im.hasAttribute('data-cms-img'), p = isCms ? { u: content[k] } : unpack(content[k]);
@@ -890,26 +927,28 @@
 
     async function save() {
         if (!Object.keys(changed).length) { msg('Немає змін'); return; }
-        const sb = document.getElementById('hzSave'); sb.disabled = true;
-        msg('Зберігаю… (якщо сервер спав — до хвилини)');
+        const sb = document.getElementById('hzSave');
+        if (sb.disabled) return;
+        sb.disabled = true;
+        const changes = {...changed};
+        const expected = Object.fromEntries(Object.keys(changes).map(k => [k,baseline[k] ?? null]));
+        msg('Зберігаю…');
         try {
-            let cur = null;
-            for (let i = 0; i < 3 && !cur; i++) {
-                try { const r = await fetch(API + '/api/site-content', { cache: 'no-store' }); if (r.ok) cur = await r.json(); } catch (e) {}
-                if (!cur) await new Promise(r => setTimeout(r, 4000));
-            }
-            if (!cur || typeof cur !== 'object') { msg('Сервер не відповів — натисніть «Зберегти» ще раз за хвилину. Зміни не втрачено.'); return; }
-            const all = Object.assign({}, cur, changed);
-            Object.keys(changed).forEach(k => { if (changed[k] === null) delete all[k]; });
-            const r = await fetch(API + '/api/admin/site-content', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ staffToken: creds.staffToken, content: all }) });
+            const r = await fetch(API + '/api/admin/site-content', { method:'POST', headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({staffToken:creds.staffToken,changes,expected}), signal:AbortSignal.timeout(60000) });
             const j = await r.json().catch(() => ({}));
-            if (r.ok && j.success) { content = all; try { localStorage.setItem('hz_sc', JSON.stringify(all)); } catch (e) {} Object.keys(changed).forEach(k => delete changed[k]); sb.textContent = '💾 Зберегти (0)'; sb.classList.remove('dirty'); msg('✅ Збережено — зміни вже на сайті'); }
-            else if (r.status === 403) msg('Сесія закінчилась — вийдіть і увійдіть у кабінет знову, потім «Зберегти». Зміни на цій сторінці не втрачено.');
-            else msg(j.error || 'Не вдалося зберегти');
-        } catch (e) { msg('Немає зв’язку із сервером — спробуйте ще раз. Зміни не втрачено.'); }
+            if (!r.ok || !j.success) return msg(j.error || 'Чернетку залишено. Повторіть спробу.');
+            for (const [key,v] of Object.entries(changes)) {
+                if (v === null) delete baseline[key]; else baseline[key] = v;
+                if ((content[key] ?? null) === v) delete changed[key]; else changed[key] = content[key] ?? null;
+            }
+            try { localStorage.removeItem('hz_sc'); } catch {}
+            remember();
+            msg(Object.keys(changed).length ? 'Перші зміни збережено. Нові ще не опубліковано.' : 'Зміни опубліковано');
+        } catch { msg('Збереження не підтверджено. Повторіть спробу.'); }
         finally { sb.disabled = false; }
     }
+
     function underPoint(e, sel) {
         if (!e.clientX && !e.clientY) return null;
         return document.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches && x.matches(sel) && !blocked(x)) || null;
@@ -922,20 +961,23 @@
         topSections().forEach(el => { if (el.dataset.hzOurHide && secState(el) !== '2') { el.style.display = ''; delete el.dataset.hzOurHide; } if (secState(el) !== '2') decorate(el); });
         document.querySelectorAll('[data-hz-empty="1"],img[data-hz-off="1"]').forEach(el => { el.style.display = ''; });
         const bar = document.createElement('div'); bar.id = 'hzCmsBar';
-        bar.innerHTML = '<b>✏️ Редагування</b><span id="hzMsg">Натисніть на текст, фото чи кнопку, щоб змінити. У кутку кожного розділу: ↑ ↓ 🙈 🗑 ➕.</span>' +
+        bar.setAttribute('aria-label','Панель редагування');
+        bar.innerHTML = '<b>✏️ Редагування</b><span role="status" id="hzMsg">Натисніть на текст, фото чи кнопку, щоб змінити. У кутку кожного розділу: ↑ ↓ 🙈 🗑 ➕.</span>' +
             '<button class="gh" id="hzView" title="Натискання працюють як у звичайного відвідувача (меню, вкладки)">👆 Перегляд</button>' +
             '<button class="gh" id="hzSeo">🔎 Гугл</button><button class="gh" id="hzRestore" style="display:none"></button>' +
             '<button class="gh" id="hzAdd">➕ Блок у кінець</button><button class="pri" id="hzSave">💾 Зберегти (0)</button>' +
-            '<button class="gh" id="hzUndo" title="Відкинути все незбережене">↶ Скасувати</button><button class="gh" id="hzExit">Вийти</button>';
+            '<button class="gh" id="hzBackup">Завантажити чернетку</button><button class="gh" id="hzUndo" title="Відкинути все незбережене">↶ Скасувати</button><button class="gh" id="hzExit">Вийти</button>';
         document.body.appendChild(bar);
         document.body.style.paddingBottom = (bar.offsetHeight + 16) + 'px';
         document.getElementById('hzSave').onclick = save;
+        document.getElementById('hzBackup').onclick = backup;
+        remember();
         document.getElementById('hzAdd').onclick = () => addBlock('');
         document.getElementById('hzSeo').onclick = editSeo;
         document.getElementById('hzRestore').onclick = restoreDialog;
         document.getElementById('hzView').onclick = e => { preview = !preview; e.currentTarget.classList.toggle('on', preview); document.body.classList.toggle('hz-view', preview); drawShapes(); props(); msg(preview ? 'Режим перегляду: меню й кнопки працюють як на сайті. Натисніть «👆 Перегляд» ще раз, щоб редагувати.' : 'Режим редагування.'); };
-        document.getElementById('hzUndo').onclick = () => { if (!Object.keys(changed).length) { msg('Немає незбережених змін'); return; } if (!confirm('Відкинути всі незбережені зміни на цій сторінці?')) return; Object.keys(changed).forEach(k => delete changed[k]); location.reload(); };
-        document.getElementById('hzExit').onclick = () => { if (Object.keys(changed).length && !confirm('Є незбережені зміни. Вийти без збереження?')) return; Object.keys(changed).forEach(k => delete changed[k]); history.replaceState(null, '', location.pathname + location.search); location.reload(); };
+        document.getElementById('hzUndo').onclick = () => { if (!Object.keys(changed).length) { msg('Немає незбережених змін'); return; } if (!confirm('Відкинути всі незбережені зміни на цій сторінці?')) return; if (document.getElementById("hzSave").disabled) return; Object.keys(changed).forEach(k => delete changed[k]); remember(); location.reload(); };
+        document.getElementById('hzExit').onclick = () => { if (Object.keys(changed).length && !confirm('Є незбережені зміни. Вийти без збереження?')) return; if (document.getElementById("hzSave").disabled) return; Object.keys(changed).forEach(k => delete changed[k]); remember(); history.replaceState(null, '', location.pathname + location.search); location.reload(); };
         document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'ы' || e.key === 'і') && !document.getElementById('hzCmsDlg')) { e.preventDefault(); save(); } });
         document.addEventListener('click', e => {
             if (blocked(e.target) || preview) return;
@@ -985,6 +1027,7 @@
         }
         applyAll();
         applyMeta();
+        window.dispatchEvent(new CustomEvent('site-content-ready',{detail:content}));
     }
     async function boot() {
         tagAll();
@@ -998,7 +1041,26 @@
             try { localStorage.setItem('hz_sc', str); } catch (e) {}
             if (str !== cached) { if (cached) document.querySelectorAll('.hz-block').forEach(x => x.remove()); content = fresh; applyEverything(); }
         } else if (!cached) { content = {}; applyEverything(); }
-        if (wantEdit) startEdit();
+        if (wantEdit) {
+            if (!fresh || Array.isArray(fresh) || typeof fresh !== 'object') {
+                alert('Дані не завантажено. Оновіть сторінку перед редагуванням.');
+                return;
+            }
+            baseline = {...fresh};
+            try {
+                const draft = JSON.parse(sessionStorage.getItem(draftKey));
+                if (draft?.changed && confirm('Відновити неопубліковану чернетку цієї сторінки?')) {
+                    for (const [k,v] of Object.entries(draft.changed)) {
+                        baseline[k] = draft.expected[k];
+                        changed[k] = v;
+                        if (v === null) delete content[k]; else content[k] = v;
+                    }
+                    document.querySelectorAll('.hz-block').forEach(x => x.remove());
+                    applyEverything();
+                }
+            } catch {}
+            startEdit();
+        }
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

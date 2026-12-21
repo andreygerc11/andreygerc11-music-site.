@@ -2,13 +2,6 @@
 <html lang="uk">
 <head>
 <meta name="robots" content="noindex,nofollow">
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-DHLXH7C8QT"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-DHLXH7C8QT');
-    </script>
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -234,6 +227,14 @@
         }
     </style>
 <link rel="stylesheet" href="music-skins.css">
+<style>
+@media(max-width:600px){
+.about-grid,.about-img-wrap,.ap-widget,.ap-header,.nav-actions,.ap-track-info { min-width:0;max-width:100%;box-sizing:border-box }
+.about-grid{grid-template-columns:minmax(0,1fr)!important}
+.ap-header,.nav-actions{flex-wrap:wrap;gap:8px}
+.ap-widget{overflow-wrap:anywhere}
+}
+</style>
 </head>
 <body>
 
@@ -419,7 +420,8 @@
 
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
 <script>
-  AOS.init({ duration: 1000, once: true });
+  if (window.AOS) window.AOS.init({ duration: 650, once: true });
+  else document.querySelectorAll('[data-aos]').forEach(el => el.removeAttribute('data-aos'));
 
   // Показуємо "Кабінет" замість "Увійти", якщо користувач уже авторизований
   let currentUser = null;
@@ -818,7 +820,7 @@
 <script>
 (function(){var a=document.getElementById("apAudio");if(a&&window.MusicBG)MusicBG.attach(a);})();
 </script>
-<script src="/cms.js?v=9"></script>
+<script src="/cms.js?v=11"></script>
 
 <div class="skin-name" id="skinName"></div>
 <div class="skin-switch" id="skinSwitch"><b>Дизайн</b><button data-s="1">1</button><button data-s="2">2</button><button data-s="3">3</button><button data-s="4">4</button><button data-s="5">5</button></div>
@@ -863,6 +865,6 @@
   f();
 })();
 </script>
-<script src="/t.js" defer></script>
+<script src="/t.js?v=11" defer></script>
 </body>
 </html>

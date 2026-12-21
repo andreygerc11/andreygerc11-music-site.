@@ -1,13 +1,6 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-DHLXH7C8QT"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-DHLXH7C8QT');
-    </script>
     
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -223,8 +216,10 @@
         .footer-logo { display: flex; flex-direction: column; align-items: center; }
         .footer-logo-img { height: 44px; width: auto; margin-bottom: 8px; }
     </style>
+<link rel="stylesheet" href="/center.css?v=11">
+<script src="/center.js?v=11"></script>
 </head>
-<body>
+<body class="center-secondary">
 
     <nav class="site-nav">
         <a href="/" class="logo">НАДІ<span>Я</span></a>
@@ -298,12 +293,17 @@
             <!-- Форма -->
             <div class="contact-card">
                 <h2><i class="fas fa-envelope-open-text"></i> Напишіть нам</h2>
-                <form id="contactForm">
-                    <input type="text" name="name" placeholder="Ваше ім'я" required>
-                    <input type="email" name="email" placeholder="Ваш Email" required>
-                    <textarea name="message" rows="6" placeholder="Ваше повідомлення..." required></textarea>
+                <form id="contactForm" method="post">
+                    <p class="contact-note">Для запису скористайтеся <a class="center-link" href="/#booking">кабінетом пацієнта</a>. У цій формі не надсилайте діагнози, документи або платіжні дані.</p>
+                    <label for="msg-name">Ваше ім’я</label>
+                    <input type="text" id="msg-name" maxlength="120" name="name" placeholder="Ваше ім'я" required>
+                    <label for="msg-email">Електронна пошта</label>
+                    <input type="email" id="msg-email" maxlength="254" name="email" placeholder="Ваш Email" required>
+                    <label for="msg-message">Повідомлення</label>
+                    <textarea id="msg-message" maxlength="3000" name="message" rows="6" placeholder="Ваше повідомлення..." required></textarea>
+                    <label class="contact-consent"><input type="checkbox" name="consent" required><span>Даю згоду на обробку імені, пошти й тексту звернення для відповіді згідно з <a class="center-link" href="/privacy_policy.html" target="_blank" rel="noopener">політикою конфіденційності</a>.</span></label>
                     <button type="submit" id="contactSubmit">Надіслати повідомлення</button>
-                    <p id="contactMsg" style="margin-top:12px; font-size:0.9rem; display:none;"></p>
+                    <p id="contactMsg" role="status" style="margin-top:12px; font-size:0.9rem; display:none;"></p>
                 </form>
                 <script>
                 (function () {
@@ -313,7 +313,7 @@
                     const show = (t, ok) => { msg.textContent = t; msg.style.color = ok ? '#20c997' : '#ff6b6b'; msg.style.display = 'block'; };
                     form.addEventListener('submit', async (e) => {
                         e.preventDefault();
-                        const data = { name: form.name.value.trim(), email: form.email.value.trim(), message: form.message.value.trim() };
+                        const data = { consent:form.elements.consent.checked, name: form.elements.namedItem('name').value.trim(), email: form.email.value.trim(), message: form.message.value.trim() };
                         if (!data.name || !data.email || !data.message) { show('Заповніть усі поля.', false); return; }
                         btn.disabled = true; const orig = btn.textContent; btn.textContent = 'Надсилання…';
                         try {
@@ -359,7 +359,7 @@
     // Показуємо "Кабінет" замість "Увійти", якщо користувач уже авторизований
     (function() {
         let currentUser = null;
-        try { currentUser = JSON.parse(localStorage.getItem('hz_user')); } catch(e) {}
+        try { currentUser = JSON.parse(localStorage.getItem('nadiya_me')); } catch(e) {}
         const authBtn = document.getElementById('authBtn');
         const profileBtn = document.getElementById('userProfileBtn');
         if (authBtn && profileBtn) {
@@ -370,7 +370,7 @@
 </script>
 
 <script src="bg.js"></script>
-<script src="/cms.js?v=9"></script>
-<script src="/t.js" defer></script>
+<script src="/cms.js?v=11"></script>
+<script src="/t.js?v=11" defer></script>
 </body>
 </html>

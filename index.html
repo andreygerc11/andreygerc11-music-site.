@@ -1,13 +1,6 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-DHLXH7C8QT"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-DHLXH7C8QT');
-    </script>
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -462,8 +455,11 @@
         .more-mu .eq i:nth-child(2) { animation-delay: -.3s } .more-mu .eq i:nth-child(3) { animation-delay: -.6s } .more-mu .eq i:nth-child(4) { animation-delay: -.9s }
         @keyframes eq { 0%,100% { height: 10px } 50% { height: 40px } }
     </style>
+<link rel="stylesheet" href="/center.css?v=11">
+<script src="/center.js?v=11"></script>
 </head>
 <body>
+<a class="skip-content" href="#services">Перейти до послуг</a>
 
 <div class="drawer-bg" id="drawerBg"></div>
 <nav class="header-nav">
@@ -473,18 +469,20 @@
             <a href="apps" class="nav-hertz" title="Hertz Electronics — розробка й застосунки"><img src="icons/hertz-logo.png" alt="Hertz Electronics"><span>Hertz Electronics</span></a>
         </div>
         <div class="nav-right">
-            <a href="https://t.me/golosprotyraku_bot" target="_blank" class="btn-book-nav">Запис</a>
+            <a href="#booking" class="btn-book-nav">Запис</a>
             <a href="login" id="authBtn" class="auth-btn-nav"><i class="fas fa-sign-in-alt"></i> Увійти</a>
             <a href="profile" id="userProfileBtn" class="auth-btn-nav" style="display:none;"><i class="fas fa-user"></i> Кабінет</a>
-            <button class="nav-toggle" id="navToggle" aria-label="Меню" aria-expanded="false"><i class="fas fa-bars"></i><span class="t"> Меню</span></button>
+            <button class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Меню" aria-expanded="false"><span class="menu-mark" aria-hidden="true">☰</span><span class="t"> Меню</span></button>
         </div>
         <ul class="nav-links" id="navLinks">
-            <li class="dr-head"><a href="/" class="logo" style="padding:0!important">Надія<span>.</span></a><button class="dr-close" id="navClose" aria-label="Закрити"><i class="fas fa-xmark"></i></button></li>
+            <li class="dr-head"><a href="/" class="logo" style="padding:0!important">Надія<span>.</span></a><button class="dr-close" id="navClose" aria-label="Закрити"><span aria-hidden="true">×</span></button></li>
             <li class="dr-group">Клініка</li>
             <li><a href="#about"><i class="fas fa-hospital"></i> Про центр</a></li>
             <li><a href="#services"><i class="fas fa-hand-holding-medical"></i> Послуги</a></li>
-            <li><a href="#team"><i class="fas fa-user-doctor"></i> Лікарі</a></li>
-            <li><a href="medical_hub"><i class="fas fa-newspaper"></i> Блог</a></li>
+            <li><a href="#team"><i class="fas fa-user-doctor"></i> Фахівці</a></li>
+            <li><a href="medical_hub"><i class="fas fa-newspaper"></i> Медичний хаб</a></li>
+            <li><a href="blog.html"><i class="fas fa-book"></i> Блог</a></li>
+            <li><a href="#booking"><i class="fas fa-calendar"></i> Як записатися</a></li>
             <li><a href="#contacts"><i class="fas fa-location-dot"></i> Контакти</a></li>
             <li class="dr-group"><span class="dr-hertz"><img src="icons/hertz-logo.png" alt=""> Hertz Electronics</span></li>
             <li><a href="apps#services"><i class="fas fa-code"></i> Розробка на замовлення</a></li>
@@ -492,15 +490,15 @@
             <li><a href="apps#apps"><i class="fas fa-mobile-alt"></i> Готові застосунки</a></li>
             <li class="dr-group">Творчість</li>
             <li><a href="music"><i class="fas fa-music"></i> Голос проти раку (музика)</a></li>
-            <li><a href="https://t.me/golosprotyraku_bot" target="_blank" class="btn-book-nav">Записатися на прийом</a></li>
+            <li><a href="#booking" class="btn-book-nav">Записатися на прийом</a></li>
         </ul>
     </div>
 </nav>
 
 <header class="hero">
     <!-- Інтро-заставка в межах банера: ролик бігунів → логотип → банер. Грає при кожному завантаженні. -->
-    <div id="introOverlay">
-        <video class="intro-video" id="introVideo" src="run2.mp4" muted playsinline preload="auto"></video>
+    <div id="introOverlay" hidden><button type="button" id="introSkip">Пропустити заставку</button>
+        <video class="intro-video" id="introVideo" data-src="run2.mp4" muted playsinline preload="none"></video>
         <div class="intro-vignette"></div>
         <div class="intro-glow"></div>
         <div class="intro-center">
@@ -515,9 +513,16 @@
     (function () {
         var overlay = document.getElementById('introOverlay');
         if (!overlay) return;
+        if (location.hash || matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) { overlay.remove(); return; }
+        try {
+            if (sessionStorage.getItem('hz_intro')) { overlay.remove(); return; }
+            sessionStorage.setItem('hz_intro','1');
+        } catch { overlay.remove(); return; }
+        overlay.hidden = false;
         var video = document.getElementById('introVideo');
-        var MORPH_AT = 3400;   // ролик грає ~3.4с, потім перетворення на логотип
-        var LOGO_HOLD = 5000;  // логотип із написом висить 5с
+        video.src = video.dataset.src;
+        document.getElementById('introSkip').onclick = () => { clearTimeout(t1); clearTimeout(t2); overlay.remove(); };
+        var MORPH_AT = 1400, LOGO_HOLD = 0;
         var t1, t2, done = false;
 
         function toLogo() { overlay.classList.add('to-logo'); t2 = setTimeout(finish, LOGO_HOLD + 1100); }
@@ -527,7 +532,7 @@
             setTimeout(function () { if (overlay) overlay.remove(); }, 1100);
         }
 
-        try { video.play().catch(function(){}); } catch (e) {}
+        try { video.play().catch(() => overlay.remove()); } catch (e) {}
         t1 = setTimeout(toLogo, MORPH_AT);
         video.addEventListener('error', function () { clearTimeout(t1); toLogo(); });
     })();
@@ -535,13 +540,13 @@
     <img src="article_rehab.png" alt="Реабілітаційний центр Надія" class="hero-bg" data-cms-img="hero.bg">
     <div class="hero-overlay"></div>
     <div class="hero-inner" data-aos="fade-up">
-        <span class="hero-eyebrow" data-cms="hero.eyebrow">Реабілітаційний центр</span>
+        <span class="hero-eyebrow" data-cms="hero.eyebrow">Реабілітаційний центр · Кропивницький</span>
         <h1 class="display-text">НАД<em>І</em>Я</h1>
         <p data-cms="hero.subtitle">Комплексна фізична терапія, ерготерапія та психологічна підтримка — крок за кроком повертаємо тілу рух, а людині віру в себе.</p>
         <div class="hero-actions">
-            <a href="https://t.me/golosprotyraku_bot" target="_blank" class="btn-circle-cta"><i class="fas fa-calendar-check"></i> <span data-cms="hero.cta">Записатися на прийом</span></a>
+            <a href="#booking" class="btn-circle-cta"><i class="fas fa-calendar-check"></i> <span data-cms="hero.cta">Записатися на прийом</span></a>
             <a href="#services" class="btn-circle-outline"><i class="fas fa-arrow-down"></i> Наші послуги</a>
-            <a href="https://github.com/andreygerc11/nadiya-apps/releases/download/nadiya-1.3/Nadiya.apk" class="btn-circle-outline btn-app-dl" data-app="nadiya"><img src="icons/nadiya-app.png" alt="Надія" class="app-dl-ico" width="30" height="30"> Скачати застосунок клініки для Андроїд</a>
+            <a href="https://github.com/andreygerc11/nadiya-apps/releases/download/nadiya-1.3/Nadiya.apk" class="btn-circle-outline btn-app-dl" data-app="nadiya"><img src="icons/nadiya-app.png" alt="Надія" class="app-dl-ico" width="30" height="30"> Завантажити застосунок для Android</a>
         </div>
     </div>
 </header>
@@ -556,11 +561,11 @@
                 <span class="eyebrow" data-cms="about.eyebrow">Про центр</span>
                 <h2 data-cms="about.heading">Реабілітація — це шлях, який легше пройти не самому</h2>
                 <p data-cms="about.text1">«Надія» — це команда фізичних терапевтів, які щодня допомагають людям відновлюватися після травм, поранень, операцій та важких хвороб. Ми поєднуємо доказові методики фізичної терапії з щирою людською підтримкою.</p>
-                <p data-cms="about.text2"><em>Тут і далі — орієнтовний текст-заповнювач: реальний опис місії, історію центру та фото ми додамо, щойно ти надішлеш матеріали.</em></p>
+                <p data-cms="about.firstVisit">Під час першої зустрічі обговоріть із фахівцем, які рухи й повсякденні справи даються найважче. Це допоможе визначити цілі відновлення.</p>
 
                 <div class="about-stats">
-                    <div><span class="num" data-cms="stat1.num">5+</span><span class="lbl" data-cms="stat1.lbl">Фахівців у команді</span></div>
-                    <div><span class="num" data-cms="stat2.num">100+</span><span class="lbl" data-cms="stat2.lbl">Програм відновлення</span></div>
+                    <div><span class="num" data-cms="stat1.num">2</span><span class="lbl" data-cms="stat1.lbl">Фахівців у команді</span></div>
+                    <div><span class="num" data-cms="services.count">6</span><span class="lbl" data-cms="services.label">Напрямів допомоги</span></div>
                     <div><span class="num" data-cms="stat3.num">9–18</span><span class="lbl" data-cms="stat3.lbl">Підтримка пацієнтів (Пн–Пт)</span></div>
                 </div>
             </div>
@@ -620,7 +625,7 @@
         <div data-aos="fade-up">
             <span class="eyebrow">Команда</span>
             <h2>Наші фахівці</h2>
-            <p class="section-desc" data-cms="team.desc">Фізичні терапевти центру «Надія». Фотографії команди додамо найближчим часом.</p>
+            <p class="section-desc" data-cms="team.intro">Фізичні терапевти центру «Надія» у Кропивницькому.</p>
         </div>
 
         <div class="team-grid">
@@ -637,16 +642,22 @@
                 <div class="team-diploma" data-team-diploma="2"></div>
             </div>
         </div>
-        <p class="team-note" data-cms="team.note">Дані про освіту, спеціалізацію та досвід кожного фахівця будуть додані найближчим часом.</p>
+        <p class="team-note" data-cms="team.help">Якщо не знаєте, до кого звернутися, адміністратор допоможе обрати фахівця.</p>
     </section>
 
     <section id="booking">
         <div class="booking-banner" data-aos="zoom-in">
             <div>
                 <h2 class="display-text" data-cms="booking.heading">Запишіться на консультацію</h2>
-                <p data-cms="booking.text">Розкажіть нам про свій стан у Telegram-боті — і ми підберемо оптимальну програму відновлення та зручний час прийому.</p>
+                <p data-cms="booking.steps">Увійдіть у кабінет, виберіть фахівця та вільний час. Для платної онлайн-консультації перейдіть у чати й перевірте умови до оплати. Якщо ви тут уперше, створіть обліковий запис.</p>
+                <p>Потрібна допомога із записом? <a href="tel:+380682739057">+380 68 273 90 57</a> · <a href="/contacts.html">Контакти</a>. Медичні документи надсилайте лише через кабінет.</p>
+                <p><a href="/public_offer.html">Умови й повернення коштів</a> · <a href="/privacy_policy.html">Захист даних</a></p>
             </div>
-            <a href="https://t.me/golosprotyraku_bot" target="_blank" class="btn-dark-cta"><i class="fab fa-telegram"></i> Написати в бот</a>
+            <div class="booking-actions">
+                <a id="bookOnline" class="btn-dark-cta" href="/app/#/book">Перейти до запису</a>
+                <a class="btn-dark-cta" href="/app/#/register">Створити кабінет</a>
+                <a href="https://t.me/golosprotyraku_bot" target="_blank" rel="noopener noreferrer">Запис через Телеграм</a>
+            </div>
         </div>
     </section>
 
@@ -707,14 +718,14 @@
                     <i class="fas fa-map-marker-alt"></i>
                     <div>
                         <h4>Адреса</h4>
-                        <p data-cms="contacts.address">Адресу центру буде додано найближчим часом</p>
+                        <p data-cms="contacts.address">м. Кропивницький, вул. Віктора Френчка</p>
                     </div>
                 </div>
                 <div class="contact-item">
                     <i class="fas fa-phone"></i>
                     <div>
                         <h4>Телефон</h4>
-                        <p data-cms="contacts.phone">Номер телефону буде додано найближчим часом</p>
+                        <p><a href="tel:+380682739057" data-cms="contacts.phone">+380 68 273 90 57</a></p>
                     </div>
                 </div>
                 <div class="contact-item">
@@ -735,9 +746,9 @@
             <div class="map-box" id="mapBox" data-aos="fade-left">
                 <div class="map-placeholder" id="mapPlaceholder">
                     <i class="fas fa-map-marked-alt"></i>
-                    <span>Мапа з'явиться, коли буде додано адресу центру</span>
+                    <span><a class="center-link" href="contacts.html">Адреса та способи зв’язку</a></span>
                 </div>
-                <iframe id="mapFrame" class="map-frame" style="display:none" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen title="Мапа центру «Надія»"></iframe>
+                <iframe id="mapFrame" title="Розташування центру Надія у Кропивницькому" class="map-frame" style="display:none" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen title="Мапа центру «Надія»"></iframe>
             </div>
         </div>
     </section>
@@ -792,7 +803,7 @@
 
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
 <script>
-  AOS.init({ duration: 900, once: true });
+  center.init();
 
   // Мобільне меню (бургер): показуємо/ховаємо навігацію, зокрема кнопку входу
   (function () {
@@ -803,7 +814,8 @@
       const setOpen = (open) => {
           links.classList.toggle('open', open); bg.classList.toggle('open', open);
           document.body.classList.toggle('drawer-lock', open);
-          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          toggle.setAttribute('aria-expanded', String(open));
+          if (open) cl.focus(); else if (links.contains(document.activeElement)) toggle.focus();
       };
       toggle.addEventListener('click', () => setOpen(!links.classList.contains('open')));
       bg.addEventListener('click', () => setOpen(false));
@@ -815,8 +827,9 @@
 
   // Показуємо "Кабінет" замість "Увійти", якщо користувач уже авторизований
   let currentUser = null;
-  try { currentUser = JSON.parse(localStorage.getItem('hz_user')); } catch(e) {}
+  try { currentUser = JSON.parse(localStorage.getItem('nadiya_me')); } catch(e) {}
   if (currentUser) {
+
       document.getElementById('userProfileBtn').style.display = 'inline-block';
       document.getElementById('authBtn').style.display = 'none';
   } else {
@@ -841,42 +854,32 @@
       }
   }
 
-  // CMS: підставляємо тексти з адмін-панелі поверх дефолтів (порожні — лишають дефолт)
-  async function loadSiteContent() {
+  window.addEventListener('site-content-ready', ({detail:content}) => {
       try {
-          const res = await fetch('https://andreygerc11-music-site.onrender.com/api/site-content');
-          if (!res.ok) return;
-          const content = await res.json();
-          if (!content || typeof content !== 'object') return;
-          document.querySelectorAll('[data-cms]').forEach(el => {
-              const val = content[el.getAttribute('data-cms')];
-              // Застосовуємо і порожній рядок — щоб адмін міг ПРИБРАТИ текст (порожнє = приховати).
-              // Якщо ключа немає взагалі — лишається дефолт зі сторінки.
-              if (typeof val === 'string') el.textContent = val;
-          });
-          // Мапа: будуємо з адреси (Google Maps embed, без API-ключа)
-          updateMap(content['contacts.address']);
-          // Зображення (банер, фото «Про центр» тощо)
-          document.querySelectorAll('[data-cms-img]').forEach(el => {
-              const val = content[el.getAttribute('data-cms-img')];
-              if (typeof val === 'string' && val.trim() !== '') el.src = val;
-          });
-          // Фото лікарів у кружки + дипломи під картками
+          updateMap(content['contacts.address'] || 'Кропивницький, вул. Віктора Френчка');
+          const phone = document.querySelector('[data-cms="contacts.phone"]');
+          const digits = phone?.textContent.replace(/[^0-9+]/g,'');
+          if (digits && digits.length >= 10) phone.href = 'tel:' + digits;
           for (let i = 1; i <= 5; i++) {
-              const photo = content[`team${i}.photo`];
+              const photo = center.url(content[`team${i}.photo`]);
               if (typeof photo === 'string' && photo.trim() !== '') {
                   const av = document.querySelector(`[data-team-avatar="${i}"]`);
                   if (av) { av.textContent = ''; av.style.backgroundImage = `url('${photo.replace(/'/g, '')}')`; av.style.backgroundSize = 'cover'; av.style.backgroundPosition = 'center'; }
               }
-              const dip = content[`team${i}.diploma`];
+              const dip = center.url(content[`team${i}.diploma`]);
               const dipBox = document.querySelector(`[data-team-diploma="${i}"]`);
               if (dipBox && typeof dip === 'string' && dip.trim() !== '') {
-                  dipBox.innerHTML = `<a href="${dip.replace(/"/g, '')}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;margin-top:10px;color:var(--accent,#20c997);text-decoration:none;font-size:0.82rem;font-weight:700;"><i class="fas fa-certificate"></i> Диплом / сертифікат</a>`;
+                  const a = document.createElement('a');
+                  a.href = dip;
+                  a.target = '_blank';
+                  a.rel = 'noopener noreferrer';
+                  a.className = 'center-link';
+                  a.textContent = 'Переглянути диплом';
+                  dipBox.replaceChildren(a);
               }
           }
-      } catch (e) { /* лишаємо дефолтний текст */ }
-  }
-  loadSiteContent();
+      } catch {}
+  });
 
   async function loadReviews() {
       const grid = document.getElementById('testiGrid');
@@ -906,26 +909,9 @@
       const grid = document.getElementById('homeNewsGrid');
       if (!grid) return;
       try {
-          const res = await fetch('https://andreygerc11-music-site.onrender.com/api/blog?t=' + Date.now());
-          const posts = await res.json();
-          if (!posts || posts.length === 0) {
-              grid.innerHTML = '<div style="color:#777; grid-column:1/-1;">Статті скоро з\'являться.</div>';
-              return;
-          }
-          const esc = s => (s || '').replace(/</g, '&lt;');
-          const stripHtml = s => (s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-          const fmtDate = ms => { const d = new Date(ms); return isNaN(d) ? '' : d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
-          // Показуємо статті хабу (реабілітація + поради терапевтів), як на сторінці medical_hub,
-          // без згадок раку (межа слова, щоб не чіпати "характер"/"практика").
-          const cancerRe = /(^|[^а-яіїєґ’'ʼ])(рак|онко)/;
-          // Поради терапевтів (rehab_wife) — завжди; реабілітація — без згадок раку.
-          const hubPosts = posts.filter(p => {
-              if (p.category === 'rehab_wife') return true;
-              if (p.category !== 'rehab') return false;
-              const t = (p.title || '').toLowerCase(), c = (p.content || '').toLowerCase();
-              return !(cancerRe.test(t) || cancerRe.test(c));
-          });
-          // Спершу статті терапевтів (rehab_wife, підписані), потім реабілітація — найновіші зверху.
+          const hubPosts = (await center.posts()).filter(center.hub);
+          const esc = center.escape, stripHtml = center.plain;
+          const fmtDate = ms => { const d = new Date(Number(ms)); return isNaN(d) ? '' : d.toLocaleDateString('uk-UA'); };
           const pt = p => { const m = String(p.date || '').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : 0; };
           const byNew = (a, b) => (pt(b) - pt(a)) || ((b.id || 0) - (a.id || 0));
           const tips = hubPosts.filter(p => p.category === 'rehab_wife').sort(byNew);
@@ -940,10 +926,10 @@
               const text = esc(stripHtml(p.title) || stripHtml(p.content).slice(0, 90));
               const dateStr = fmtDate(p.id);
               const author = esc(p.author || (p.category === 'rehab_wife' ? 'Герц Марина Віталіївна' : 'Команда «Надія»'));
-              const initial = (author.trim()[0] || 'Н').toUpperCase();
+              const initial = esc((author.trim()[0] || 'Н').toUpperCase());
               return `
-                  <a href="medical_hub" class="news-card">
-                      <div class="news-img" style="background-image:url('${(img || '').replace(/'/g, '')}')"></div>
+                  <a href="/medical_hub.html#article-${p.id}" class="news-card">
+                      <div class="news-img" style="background-image:url('${esc(img.replace(/'/g, '%27'))}')"></div>
                       <div class="news-body">
                           <div class="news-author">
                               <span class="news-author-ava">${initial}</span>
@@ -962,7 +948,7 @@
   loadHomeNews();
 </script>
 
-<script src="/cms.js?v=9"></script>
+<script src="/cms.js?v=11"></script>
 <script src="bg.js"></script>
 <script>
   // Кнопка «Скачати застосунок»: остання версія з updates.json (той самий файл читає застосунок для оновлень)
@@ -971,6 +957,6 @@
     document.querySelectorAll('.btn-app-dl').forEach(a => { a.href = x.url; a.title = 'Версія ' + x.name + ', безкоштовно'; });
   }).catch(() => {});
 </script>
-<script src="/t.js" defer></script>
+<script src="/t.js?v=11" defer></script>
 </body>
 </html>

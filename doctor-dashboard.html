@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex,nofollow">
+    <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://www.gstatic.com">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет лікаря | Надія</title>
@@ -100,7 +103,7 @@
         .doc-item .doc-date { color: var(--text-muted); font-size: 0.75rem; }
 
         /* ТАБИ */
-        .view-tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .view-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
         .view-tab { background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); padding: 10px 22px; border-radius: 30px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
         .view-tab.active { background: var(--accent); color: #04140f; border-color: var(--accent); }
 
@@ -117,6 +120,17 @@
         .btn-approve:hover { background: #4CAF50; color: #fff; }
         .btn-reject { background: transparent; border-color: #ff4d4d; color: #ff4d4d; }
         .btn-reject:hover { background: #ff4d4d; color: #fff; }
+        #sitePane .page-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr)); gap:12px; margin:12px 0 28px }
+        #sitePane h2 { font-size:1.35rem; margin-bottom:6px }
+        #sitePane h3 { margin-top:24px; font-size:1rem }
+        #sitePane p { color:var(--text-muted); line-height:1.55; font-size:.9rem }
+        #sitePane article { padding:18px; border-radius:14px; border:1px solid var(--border-color); background:var(--bg-panel); display:grid; gap:14px; align-content:space-between }
+        #sitePane article div { display:flex; gap:16px; align-items:center; flex-wrap:wrap }
+        #sitePane a { color:var(--accent); font-size:.86rem; font-weight:700; text-underline-offset:4px }
+        #sitePane a:first-child { background:var(--accent); color:#04140f; border-radius:10px; padding:10px 14px; text-decoration:none }
+        #sitePane a:focus-visible { outline:2px solid white; outline-offset:3px }
+        #sitePane small { display:block; color:#ffd285; margin-top:6px }
+        @media (max-width:620px) { .top-bar,.top-bar>div { flex-wrap:wrap; gap:10px!important; height:auto } .view-tab { flex:1; padding:10px 13px; white-space:nowrap } #patientsPane{overflow:auto} }
     </style>
 </head>
 <body>
@@ -133,7 +147,7 @@
         <div id="loginView">
             <div class="login-box">
                 <h1><i class="fas fa-user-md"></i>Вхід лікаря</h1>
-                <form id="loginForm">
+                <form id="loginForm" method="post">
                     <div class="form-group">
                         <label>Логін</label>
                         <input type="text" id="loginInput" required autocomplete="username">
@@ -150,12 +164,19 @@
 
         <div id="listView" style="display:none;">
             <div class="view-tabs">
+                <button class="view-tab" id="tabSite" hidden onclick="switchTab('site')">Керування сайтом</button>
                 <button class="view-tab active" id="tabPatients" onclick="switchTab('patients')">Пацієнти</button>
                 <button class="view-tab" id="tabSchedule" onclick="switchTab('schedule')">Розклад</button>
                 <button class="view-tab" id="tabReviews" onclick="switchTab('reviews')">Відгуки</button>
                 <button class="view-tab" id="tabBlog" onclick="switchTab('blog')">Блог / Поради</button>
             </div>
 
+            <section id="sitePane" style="display:none" aria-labelledby="siteTitle">
+                <h2 id="siteTitle">Сторінки сайту</h2>
+                <p>Виберіть сторінку й натисніть на текст чи фото для зміни. У режимі «Перегляд» перевірте результат. Натисніть «Зберегти», щоб зміни стали видимі всім.</p>
+                <div id="sitePages"></div>
+                <p id="siteInfo" role="status"></p>
+            </section>
             <div id="patientsPane">
                 <div class="search-box">
                     <input type="text" id="searchInput" placeholder="🔍 Пошук за ім'ям, телефоном або email..." style="width:100%; padding: 12px 16px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 10px; font-family: inherit; font-size: 0.95rem; outline: none;">
@@ -224,9 +245,15 @@
         }
 
         function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.innerText = str || '';
-            return div.innerHTML;
+            return String(str ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+        }
+
+        function documentUrl(link) {
+            try {
+                const url = new URL(link);
+                if (url.protocol === 'https:' && !url.username && !url.password && ['drive.google.com', 'docs.google.com'].includes(url.hostname)) return escapeHtml(url.href);
+            } catch {}
+            return '#';
         }
 
         async function doctorApi(path, extra) {
@@ -235,6 +262,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ staffToken: doctorCreds.staffToken, ...extra })
             });
+            if (res.status === 401 || res.status === 403 && path === '/api/doctor/patients') { logout(); location.reload(); }
             return res;
         }
 
@@ -250,10 +278,61 @@
             document.getElementById('listView').style.display = 'block';
             document.getElementById('detailView').style.display = 'none';
             document.getElementById('logoutBtn').style.display = 'inline-flex';
-            await loadPatients();
+            document.getElementById('tabSite').hidden = !doctorCreds.isAdmin;
+            switchTab(doctorCreds.isAdmin ? 'site' : 'patients');
+        }
+
+        async function sitePages() {
+            const root = document.getElementById('sitePages');
+            const info = document.getElementById('siteInfo');
+            root.replaceChildren();
+            function group(name, pages) {
+                const heading = document.createElement('h3');
+                heading.textContent = name;
+                const list = document.createElement('div');
+                list.className = 'page-list';
+                pages.forEach(([title, url]) => {
+                    const card = document.createElement('article');
+                    const label = document.createElement('strong');
+                    label.textContent = title;
+                    const links = document.createElement('div');
+                    for (const edit of [true, false]) {
+                        const a = document.createElement('a');
+                        a.href = url + (edit ? '#edit' : '');
+                        a.textContent = edit ? 'Редагувати' : 'Переглянути';
+                        a.setAttribute('aria-label', a.textContent + ' · ' + title);
+                        if (!edit) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+                        links.append(a);
+                    }
+                    card.append(label, links);
+                    list.append(card);
+                });
+                root.append(heading, list);
+            }
+            group('Центр', [['Головна', '/'], ['Медичний хаб', '/medical_hub.html'], ['Блог', '/blog.html'], ['Контакти', '/contacts.html']]);
+            group('Проєкти й послуги', [['Застосунки', '/apps.html'], ['Програми для комп’ютера', '/programy-windows.html'], ['Музика', '/music.html'], ['Портфоліо', '/portfolio.html'], ['Створення сайтів', '/rozrobka-saitiv.html'], ['Розробка застосунків', '/rozrobka-zastosunkiv.html'], ['Телеграм-боти', '/telegram-boty.html'], ['Статті', '/statti/']]);
+            group('Умови користування', [['Конфіденційність', '/privacy_policy.html'], ['Публічна оферта', '/public_offer.html'], ['Видалення облікового запису', '/delete-account.html']]);
+            info.textContent = 'Завантаження додаткових сторінок…';
+            const first = root.firstChild;
+            try {
+                const response = await fetch(API + '/api/site-content', { cache: 'no-store' });
+                if (!response.ok) throw new Error();
+                const pages = JSON.parse((await response.json()).pages || '[]');
+                if (root.firstChild !== first) return;
+                const extra = pages.filter(p => p && /^[a-z0-9_-]{1,40}$/i.test(p.slug)).map(p => [String(p.title || p.slug), '/p.html?s=' + p.slug]);
+                if (extra.length) group('Додаткові сторінки', extra);
+                info.textContent = '';
+            } catch {
+                if (root.firstChild === first) info.textContent = 'Не вдалося завантажити додаткові сторінки. Відкрийте вкладку ще раз.';
+            }
         }
 
         function switchTab(tab) {
+            if (tab === 'site' && !doctorCreds?.isAdmin) return;
+            document.getElementById('tabSite').classList.toggle('active', tab === 'site');
+            document.getElementById('sitePane').style.display = tab === 'site' ? 'block' : 'none';
+            if (tab === 'site') sitePages();
+            if (tab === 'patients') loadPatients();
             document.getElementById('tabPatients').classList.toggle('active', tab === 'patients');
             document.getElementById('tabSchedule').classList.toggle('active', tab === 'schedule');
             document.getElementById('tabReviews').classList.toggle('active', tab === 'reviews');
@@ -316,7 +395,7 @@
                                 <div style="font-weight:700; margin:4px 0;">${escapeHtml((p.title || '').replace(/<[^>]*>/g, ' '))}</div>
                                 <div style="color:var(--text-muted); font-size:0.78rem;">${p.author ? '✍️ ' + escapeHtml(p.author) + ' · ' : ''}${escapeHtml(p.date || '')}</div>
                             </div>
-                            <button onclick="deleteBlogPost(${p.id})" style="background:transparent; border:1px solid #ff6b6b55; color:#ff6b6b; border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap;">Видалити</button>
+                            <button onclick="deleteBlogPost(${Number(p.id)})" style="background:transparent; border:1px solid #ff6b6b55; color:#ff6b6b; border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap;">Видалити</button>
                         </div>
                     </div>`).join('');
             } catch (e) { list.innerHTML = '<div class="empty-state">Помилка завантаження.</div>'; }
@@ -342,7 +421,7 @@
                 const items = await res.json();
                 if (!items || items.length === 0) { list.innerHTML = '<div class="empty-state">Записів на прийом ще немає.</div>'; return; }
                 const today = new Date().toISOString().slice(0,10);
-                const byDate = {};
+                const byDate = Object.create(null);
                 items.forEach(a => { (byDate[a.date] = byDate[a.date] || []).push(a); });
                 list.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:14px;">Можете перенести час/дату або скасувати запис — пацієнту автоматично прийде повідомлення в Telegram (якщо він писав боту).</p>' +
                     Object.keys(byDate).sort().map(date => `
@@ -356,13 +435,13 @@
                                     <span style="color:var(--text-muted);font-size:0.82rem;">${escapeHtml(a.doctorName)}</span>
                                 </div>
                                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">
-                                    <input type="date" id="apd_${a.id}" value="${escapeHtml(a.date)}" min="${today}" style="padding:8px 10px;background:var(--bg-panel,#141417);border:1px solid var(--border-color);color:#fff;border-radius:8px;font-family:inherit;font-size:0.85rem;">
-                                    <select id="apt_${a.id}" style="padding:8px 10px;background:var(--bg-panel,#141417);border:1px solid var(--border-color);color:#fff;border-radius:8px;font-family:inherit;font-size:0.85rem;">
+                                    <input type="date" id="apd_${Number(a.id)}" value="${escapeHtml(a.date)}" min="${today}" style="padding:8px 10px;background:var(--bg-panel,#141417);border:1px solid var(--border-color);color:#fff;border-radius:8px;font-family:inherit;font-size:0.85rem;">
+                                    <select id="apt_${Number(a.id)}" style="padding:8px 10px;background:var(--bg-panel,#141417);border:1px solid var(--border-color);color:#fff;border-radius:8px;font-family:inherit;font-size:0.85rem;">
                                         ${APPT_SLOTS.map(t => `<option value="${t}" ${t===a.time?'selected':''}>${t}</option>`).join('')}
                                     </select>
-                                    <button onclick="rescheduleAppt(${a.id})" style="background:var(--accent);color:#04140f;border:none;border-radius:8px;padding:8px 14px;font-weight:800;font-size:0.82rem;cursor:pointer;">Перенести</button>
-                                    <button onclick="cancelApptDoctor(${a.id})" style="background:transparent;color:#ff6b6b;border:1px solid #ff6b6b55;border-radius:8px;padding:8px 12px;font-weight:700;font-size:0.82rem;cursor:pointer;">Скасувати</button>
-                                    <span id="aps_${a.id}" style="font-size:0.8rem;font-weight:700;"></span>
+                                    <button onclick="rescheduleAppt(${Number(a.id)})" style="background:var(--accent);color:#04140f;border:none;border-radius:8px;padding:8px 14px;font-weight:800;font-size:0.82rem;cursor:pointer;">Перенести</button>
+                                    <button onclick="cancelApptDoctor(${Number(a.id)})" style="background:transparent;color:#ff6b6b;border:1px solid #ff6b6b55;border-radius:8px;padding:8px 12px;font-weight:700;font-size:0.82rem;cursor:pointer;">Скасувати</button>
+                                    <span id="aps_${Number(a.id)}" style="font-size:0.8rem;font-weight:700;"></span>
                                 </div>
                             </div>`).join('')}
                     </div>`).join('');
@@ -424,14 +503,14 @@
                 <div class="review-card">
                     <div class="review-card-head">
                         <strong>${escapeHtml(r.name)}</strong>
-                        <span class="review-status status-${r.status}">${REVIEW_STATUS_LABELS[r.status] || r.status}</span>
+                        <span class="review-status status-${escapeHtml(r.status)}">${escapeHtml(REVIEW_STATUS_LABELS[r.status] || r.status)}</span>
                     </div>
                     <p style="color:#ccc; font-size:0.9rem;">${escapeHtml(r.text)}</p>
                     <div style="color:var(--text-muted); font-size:0.75rem; margin-top:8px;">${escapeHtml(r.email)} · ${formatDate(r.createdAt)}</div>
                     ${r.status === 'pending' ? `
                         <div class="review-actions">
-                            <button class="btn-approve" onclick="moderateReview(${r.id}, 'approve')">Опублікувати</button>
-                            <button class="btn-reject" onclick="moderateReview(${r.id}, 'reject')">Відхилити</button>
+                            <button class="btn-approve" onclick="moderateReview(${Number(r.id)}, 'approve')">Опублікувати</button>
+                            <button class="btn-reject" onclick="moderateReview(${Number(r.id)}, 'reject')">Відхилити</button>
                         </div>
                     ` : ''}
                 </div>
@@ -455,7 +534,7 @@
             tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Завантаження...</td></tr>';
             try {
                 const res = await doctorApi('/api/doctor/patients');
-                if (res.status === 403) { sessionStorage.removeItem('nadiya_doctor_creds'); showLoginView(); return; }
+                if (!res.ok) throw new Error();
                 allPatients = await res.json();
                 renderPatientsTable(allPatients);
             } catch (e) {
@@ -470,11 +549,11 @@
                 return;
             }
             tbody.innerHTML = patients.map(p => `
-                <tr class="patient-row" onclick="openPatient('${escapeHtml(p.email)}')">
+                <tr class="patient-row" data-email="${escapeHtml(p.email)}" tabindex="0" onclick="openPatient(this.dataset.email)" onkeydown="if(event.key==='Enter') this.click()">
                     <td>${escapeHtml(p.fullName) || '<span style="color:var(--text-muted);">Без імені</span>'}</td>
                     <td>${escapeHtml(p.phone) || '—'}</td>
                     <td>${escapeHtml(p.email)}</td>
-                    <td><span class="badge-count">${p.consultationsCount}</span></td>
+                    <td><span class="badge-count">${Number(p.consultationsCount) || 0}</span></td>
                 </tr>
             `).join('');
         }
@@ -546,7 +625,7 @@
                     <div class="field-label">Медичні документи пацієнта (${documents.length})</div>
                     ${documents.length === 0 ? '<div style="color:var(--text-muted);">Пацієнт ще не завантажив документи.</div>' : documents.slice().reverse().map(d => `
                         <div class="doc-item">
-                            <a href="${d.webViewLink || '#'}" target="_blank"><i class="fas fa-file-alt" style="color: var(--accent);"></i> ${escapeHtml(d.name)}</a>
+                            <a href="${documentUrl(d.webViewLink)}" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-alt" style="color: var(--accent);"></i> ${escapeHtml(d.name)}</a>
                             <span class="doc-date">${formatDate(d.uploadedAt)}</span>
                         </div>
                     `).join('')}
@@ -556,27 +635,27 @@
                 <div class="field-block">
                     <div class="field-label">Консультації (${consultations.length})</div>
                     ${consultations.length === 0 ? '<div style="color:var(--text-muted);">Ще немає жодної консультації.</div>' : consultations.map(c => `
-                        <div class="consult-card" id="consult-${c.id}">
+                        <div class="consult-card" id="consult-${Number(c.id)}">
                             <div class="consult-card-head">
                                 <span>${formatDate(c.createdAt)}</span>
-                                <span class="consult-status status-${c.status}">${STATUS_LABELS[c.status] || c.status}</span>
+                                <span class="consult-status status-${escapeHtml(c.status)}">${escapeHtml(STATUS_LABELS[c.status] || c.status)}</span>
                             </div>
                             <div class="note-form">
                                 <div class="form-group">
                                     <label>Лікар</label>
-                                    <input type="text" id="doctorName-${c.id}" value="${escapeHtml(c.doctorName || (doctorCreds && doctorCreds.doctorName) || '')}" placeholder="Ім'я лікаря">
+                                    <input type="text" id="doctorName-${Number(c.id)}" value="${escapeHtml(c.doctorName || (doctorCreds && doctorCreds.doctorName) || '')}" placeholder="Ім'я лікаря">
                                 </div>
                                 <div class="form-group">
                                     <label>Нотатки консультації</label>
-                                    <textarea id="notes-${c.id}" placeholder="Опис прийому, стан пацієнта...">${escapeHtml(c.notes) || ''}</textarea>
+                                    <textarea id="notes-${Number(c.id)}" placeholder="Опис прийому, стан пацієнта...">${escapeHtml(c.notes) || ''}</textarea>
                                 </div>
                                 <div class="form-group">
                                     <label>Призначення / приписи</label>
-                                    <textarea id="prescription-${c.id}" placeholder="Рекомендації, вправи, препарати...">${escapeHtml(c.prescription) || ''}</textarea>
+                                    <textarea id="prescription-${Number(c.id)}" placeholder="Рекомендації, вправи, препарати...">${escapeHtml(c.prescription) || ''}</textarea>
                                 </div>
-                                <button class="btn-action" onclick="saveNote(${c.id}, '${escapeHtml(patient.email)}')">Зберегти</button>
-                                <button class="btn-print" onclick="printConsultationCard(${c.id})"><i class="fas fa-print"></i> Друкувати картку</button>
-                                <div class="save-msg" id="saveMsg-${c.id}"></div>
+                                <button class="btn-action" data-email="${escapeHtml(patient.email)}" onclick="saveNote(${Number(c.id)}, this.dataset.email)">Зберегти</button>
+                                <button class="btn-print" onclick="printConsultationCard(${Number(c.id)})"><i class="fas fa-print"></i> Друкувати картку</button>
+                                <div class="save-msg" id="saveMsg-${Number(c.id)}"></div>
                             </div>
                         </div>
                     `).join('')}
@@ -613,7 +692,18 @@
                     .sign-row { display: flex; justify-content: flex-end; margin-top: 50px; font-size: 0.85rem; }
                     .sign-row div { border-top: 1px solid #000; padding-top: 5px; width: 220px; text-align: center; }
                     @media print { body { padding: 10px; } }
-                </style></head><body>
+                    #sitePane .page-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr)); gap:12px; margin:12px 0 28px }
+        #sitePane h2 { font-size:1.35rem; margin-bottom:6px }
+        #sitePane h3 { margin-top:24px; font-size:1rem }
+        #sitePane p { color:var(--text-muted); line-height:1.55; font-size:.9rem }
+        #sitePane article { padding:18px; border-radius:14px; border:1px solid var(--border-color); background:var(--bg-panel); display:grid; gap:14px; align-content:space-between }
+        #sitePane article div { display:flex; gap:16px; align-items:center; flex-wrap:wrap }
+        #sitePane a { color:var(--accent); font-size:.86rem; font-weight:700; text-underline-offset:4px }
+        #sitePane a:first-child { background:var(--accent); color:#04140f; border-radius:10px; padding:10px 14px; text-decoration:none }
+        #sitePane a:focus-visible { outline:2px solid white; outline-offset:3px }
+        #sitePane small { display:block; color:#ffd285; margin-top:6px }
+        @media (max-width:620px) { .top-bar,.top-bar>div { flex-wrap:wrap; gap:10px!important; height:auto } .view-tab { flex:1; padding:10px 13px; white-space:nowrap } #patientsPane{overflow:auto} }
+    </style></head><body>
                     <div class="header">
                         <div style="display:flex; align-items:center; gap:14px;">
                             <img src="${location.origin}/logo.png" alt="Надія" style="height:58px; width:auto;">
@@ -680,7 +770,11 @@
                 });
                 if (res.ok) {
                     const data = await res.json();
-                    doctorCreds = { login, staffToken: data.staffToken, doctorName: data.doctorName || '' };
+                    if (!data.staffToken) throw new Error();
+                    doctorCreds = { login, staffToken: data.staffToken, doctorName: data.doctorName || '', isAdmin: data.isAdmin === true };
+                    document.getElementById('passwordInput').value = '';
+                    if (doctorCreds.isAdmin) sessionStorage.setItem('nadiya_admin_creds', JSON.stringify({ login, staffToken: data.staffToken }));
+                    else sessionStorage.removeItem('nadiya_admin_creds');
                     sessionStorage.setItem('nadiya_doctor_creds', JSON.stringify(doctorCreds));
                     showListView();
                 } else {
@@ -693,11 +787,16 @@
             }
         });
 
-        document.getElementById('logoutBtn').addEventListener('click', () => {
+        function logout() {
             sessionStorage.removeItem('nadiya_doctor_creds');
+            sessionStorage.removeItem('nadiya_admin_creds');
+            Object.keys(sessionStorage).filter(k => k.startsWith('hz_draft_2:')).forEach(k => sessionStorage.removeItem(k));
             doctorCreds = null;
             showLoginView();
-        });
+            location.replace('/login.html');
+        }
+        document.getElementById('logoutBtn').addEventListener('click', logout);
+        window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
         if (doctorCreds) showListView(); else showLoginView();
     </script>

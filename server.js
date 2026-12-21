@@ -8,9 +8,9 @@ const crypto = require('crypto');
 const FormData = require('form-data');
 const ffmpeg = require('fluent-ffmpeg');
 const ffmpegInstaller = require('@ffmpeg-installer/ffmpeg');
-const TelegramBot = require('node-telegram-bot-api');
+const { TelegramBot } = require('node-telegram-bot-api');
 const bcrypt = require('bcryptjs');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const { JWT } = require('google-auth-library');
 
 // Сервісний акаунт Google для стріму з Drive (автентифікований доступ оминає
@@ -22,7 +22,6 @@ function getSaClient() {
         if (!process.env.GOOGLE_SA_JSON) { _saClient = false; return false; }
         const sa = JSON.parse(process.env.GOOGLE_SA_JSON);
         _saClient = new JWT({ email: sa.client_email, key: sa.private_key, scopes: ['https://www.googleapis.com/auth/drive.readonly'] });
-        console.log('🔑 Сервісний акаунт для стріму активовано:', sa.client_email);
     } catch (e) { console.error('❌ GOOGLE_SA_JSON некоректний:', e.message); _saClient = false; }
     return _saClient;
 }
@@ -36,6 +35,10 @@ async function getSaToken() {
 ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
 const app = express();
+app.use('/api', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+});
 // Render працює за проксі: без цього express-rate-limit кидає помилку
 // ERR_ERL_UNEXPECTED_X_FORWARDED_FOR і ламає захищені роути (логін, реєстрація,
 // запис на консультацію, кабінет лікаря). Довіряємо одному проксі Render.
@@ -51,7 +54,8 @@ const jsonBig = express.json({ limit: '50mb', verify: (req, res, buf) => { req.r
 const jsonSmall = express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = buf; } });
 app.use((req, res, next) => (/^\/api\/(admin\/(upload|site-content)|wife-blog$)/.test(req.path) ? jsonBig : jsonSmall)(req, res, next));
 app.use((req, res, next) => {
-    const t = req.body && req.body.staffToken;
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'Перевірте формат запиту' });
+    const t = req.body.staffToken;
     if (typeof t !== 'string') return next();
     delete req.body.staffToken;
     const c = readStaff(t);
@@ -60,7 +64,7 @@ app.use((req, res, next) => {
     next();
 });
 
-const upload = multer({ dest: '/tmp/', limits: { fileSize: 50 * 1024 * 1024 } });
+const upload = multer({ dest: require('os').tmpdir(), limits: { fileSize: 50 * 1024 * 1024, fields: 8, fieldSize: 8192, files: 1, parts: 10 } });
 
 // Запити від сервера застосунку «Надія» (пацієнта там уже перевірено) підписані його ключем Ed25519.
 // Усі вони йдуть з однієї адреси сервера, тому ліміт частоти для них не діє. Ключ — з адреси застосунку.
@@ -94,7 +98,7 @@ const authRateLimiter = rateLimit({
     message: { error: "Забагато спроб. Спробуйте пізніше." }
 });
 
-const SESS_KEY = process.env.SESSION_SECRET || crypto.createHash('sha256').update('nadiya-sess|' + (process.env.ADMIN_PASSWORD || '') + '|' + (process.env.GITHUB_TOKEN || '')).digest();
+const SESS_KEY = process.env.SESSION_SECRET || (process.env.GITHUB_TOKEN ? crypto.createHash('sha256').update('nadiya-sess|' + (process.env.ADMIN_PASSWORD || '') + '|' + process.env.GITHUB_TOKEN).digest() : crypto.randomBytes(32));
 function signUser(email) {
     const p = Buffer.from(JSON.stringify({ e: String(email), x: Date.now() + 30 * 864e5 })).toString('base64url');
     return p + '.' + crypto.createHmac('sha256', SESS_KEY).update(p).digest('base64url');
@@ -145,7 +149,7 @@ const contactLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHea
 const OWNER_PATH = process.env.ADMIN_PATH || '';
 app.get('/api/p/:k/:f?', async (req, res) => {
     const f = req.params.f || 'owner';
-    if (!OWNER_PATH || req.params.k.length !== OWNER_PATH.length || !crypto.timingSafeEqual(Buffer.from(req.params.k), Buffer.from(OWNER_PATH)) || !/^(owner|admin)$/.test(f) || !GITHUB_TOKEN || !PATIENTS_REPO)
+    if (!OWNER_PATH || Buffer.byteLength(req.params.k) !== Buffer.byteLength(OWNER_PATH) || !crypto.timingSafeEqual(Buffer.from(req.params.k), Buffer.from(OWNER_PATH)) || !/^(owner|admin)$/.test(f) || !GITHUB_TOKEN || !PATIENTS_REPO)
         return res.status(404).type('html').send('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET ' + String(req.path).replace(/[&<>"']/g, '') + '</pre>\n</body>\n</html>\n');
     try {
         const r = await axios.get(`https://api.github.com/repos/${PATIENTS_REPO}/contents/owner/${f}.html`, { headers: { 'Authorization': `token ${GITHUB_TOKEN}`, 'Accept': 'application/vnd.github.raw' }, responseType: 'text', transformResponse: x => x });
@@ -160,6 +164,7 @@ app.use('/api/doctor', async (req, res, next) => {
     if (!who) return next();
     delete req.body.nadiyaDoctor;
     if (!(await isNadiyaServer(req))) return res.status(403).json({ error: "Невірний підпис запиту" });
+    req.consultPatients = Array.isArray(req.body.consultPatients) ? req.body.consultPatients : [];
     if (who === 'administration@dev.com' && ADMIN_PASSWORD) { req.body.login = who; req.body.password = ADMIN_PASSWORD; return next(); }
     const doc = doctorsList.find(d => d && typeof d.login === 'string' && d.login.toLowerCase() === String(who).toLowerCase());
     if (!doc) return res.status(403).json({ error: "Лікаря не знайдено" });
@@ -244,7 +249,7 @@ const FULL_FOLDER_ID = "1FGNuLTq9mFHqoUSqp-7PSKHixZHq3W2j";
 // === ГЛОБАЛЬНІ ЗМІННІ ТА КЕШ ===
 let aiBlogPosts = [];
 let globalMusicList = [];
-let usersDB = [];
+let usersDB = [], usersReady = false;
 let usersSha = '';
 let siteReviews = [];
 let reviewsSha = '';
@@ -277,7 +282,7 @@ if (BOT_TOKEN) {
     });
     bot.on('polling_error', (error) => {
         if (error.code !== 'ETELEGRAM') {
-            console.log("Telegram Error:", error.message);
+            console.log('Телеграм тимчасово недоступний');
         }
     });
     console.log("✅ Telegram Bot успішно запущено.");
@@ -610,22 +615,20 @@ async function sendTelegramMessage(text) {
 // Контактна форма сайту → лист адміну (Resend) + повідомлення в Telegram адміну.
 app.post('/api/contact', contactLimiter, async (req, res) => {
     try {
-        const { name, email, message } = req.body || {};
-        if (!name || !email || !message) return res.status(400).json({ error: "Заповніть усі поля." });
-        const clean = s => String(s).slice(0, 3000).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const { name, email, message, consent } = req.body;
+        if (consent !== true) return res.status(400).json({ error: 'Підтвердьте згоду на обробку звернення.' });
+        if (![name,email,message].every(v => typeof v === 'string' && v.trim()) || name.length > 120 || /[\r\n]/.test(name) || email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) || message.length > 3000) return res.status(400).json({error:'Перевірте ім’я, адресу пошти й текст звернення.'});
+        const clean = s => s.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const n = clean(name), e = clean(email), m = clean(message);
         const html = `<h3>Нове повідомлення з сайту (сторінка «Контакти»)</h3>
             <p><b>Ім'я:</b> ${n}</p><p><b>Email:</b> ${e}</p>
             <p><b>Повідомлення:</b></p><p>${m.replace(/\n/g, '<br>')}</p>`;
-        await sendEmail('andriyherts@gmail.com', `Повідомлення з сайту від ${n}`, html);
-        await sendTelegramMessage(`📩 <b>Повідомлення з сайту</b>\n<b>Ім'я:</b> ${n}\n<b>Email:</b> ${e}\n\n${m}`);
+        const delivered = await sendEmail('andriyherts@gmail.com', 'Звернення із сайту «Надія»', html + '<p>Згода на обробку звернення · ' + new Date().toISOString() + '</p>');
+        if (!delivered) return res.status(503).json({ error: 'Не вдалося надіслати. Зателефонуйте або напишіть на пошту центру.' });
         res.json({ success: true });
-    } catch (err) { res.status(500).json({ error: err.message }); }
+    } catch { res.status(503).json({ error: 'Повторіть спробу пізніше.' }); }
 });
 
-// ==========================================
-// 2. СИНХРОНІЗАЦІЯ БАЗИ КОРИСТУВАЧІВ (GITHUB)
-// ==========================================
 async function syncUsersFromGitHub() {
     if (!GITHUB_TOKEN || !GITHUB_REPO) return;
     try {
@@ -633,24 +636,20 @@ async function syncUsersFromGitHub() {
             headers: { 'Authorization': `token ${GITHUB_TOKEN}` } 
         });
         usersDB = JSON.parse(Buffer.from(res.data.content, 'base64').toString('utf8'));
+        if (!Array.isArray(usersDB)) throw new Error();
         usersSha = res.data.sha;
+        usersReady = true;
         console.log(`👤 Завантажено ${usersDB.length} користувачів з GitHub`);
     } catch (e) { 
-        usersDB = []; 
+        usersDB = []; usersReady = e.response?.status === 404;
     }
 }
 
 async function saveUsersToGitHub() {
-    if (!GITHUB_TOKEN || !GITHUB_REPO) return;
+    if (!usersReady || !GITHUB_TOKEN || !GITHUB_REPO) return false;
     try {
         const url = `https://api.github.com/repos/${GITHUB_REPO}/contents/users.json`;
-        let sha = usersSha;
-        if (!sha) {
-            try { 
-                const getRes = await axios.get(url, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } }); 
-                sha = getRes.data.sha; 
-            } catch (e) {}
-        }
+        const sha = usersSha;
         const contentEncoded = Buffer.from(JSON.stringify(usersDB, null, 2), 'utf8').toString('base64');
         const res = await axios.put(url, { 
             message: `Оновлення бази користувачів`, 
@@ -658,7 +657,8 @@ async function saveUsersToGitHub() {
             sha: sha || undefined 
         }, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } });
         usersSha = res.data.content.sha;
-    } catch (e) { }
+        return true;
+    } catch { return false; }
 }
 
 // ==========================================
@@ -711,71 +711,64 @@ async function syncSiteContentFromGitHub() {
         console.log(`📝 Завантажено контент сайту: ${Object.keys(siteContent).length} полів`);
     } catch (e) {
         if (!(e.response && e.response.status === 404)) { console.error('❌ Контент сайту не завантажився, повтор за 30 с'); setTimeout(syncSiteContentFromGitHub, 30000); }
-        else siteContentReady = true;
+        else { siteContent = {}; siteContentSha = ''; siteContentReady = true; }
     }
 }
 
-async function saveSiteContentToGitHub() {
-    if (!GITHUB_TOKEN || !GITHUB_REPO) return false;
-    const url = `https://api.github.com/repos/${GITHUB_REPO}/contents/site_content.json`;
-    const h = { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } };
-    const contentEncoded = Buffer.from(JSON.stringify(siteContent, null, 2), 'utf8').toString('base64');
-    for (let i = 0; i < 2; i++) {
-        try {
-            if (!siteContentSha || i) {
-                try { siteContentSha = (await axios.get(url, h)).data.sha; }
-                catch (e) { if (!(e.response && e.response.status === 404)) throw e; siteContentSha = ''; }
-            }
-            const res = await axios.put(url, { message: `Оновлення контенту сайту (адмін-панель)`, content: contentEncoded, sha: siteContentSha || undefined }, h);
-            siteContentSha = res.data.content.sha;
-            return true;
-        } catch (e) { console.error('❌ Збереження контенту сайту:', ghErr(e)); }
-    }
-    return false;
+let savingSite = false;
+async function saveSiteContentToGitHub(next) {
+    const url = 'https://api.github.com/repos/' + GITHUB_REPO + '/contents/site_content.json';
+    const content = Buffer.from(JSON.stringify(next, null, 2)).toString('base64');
+    const response = await axios.put(url, {
+        message: 'Оновлення контенту сайту', content, sha: siteContentSha || undefined
+    }, { timeout: 25000, headers: { Authorization: 'token ' + GITHUB_TOKEN } });
+    siteContentSha = response.data.content.sha;
+    siteContent = next;
 }
 
+let calendarBusy = false, calendarGeneration = 0, calendarReady = false, lastCalendar = '[]';
 async function syncAppointmentsFromGitHub() {
-    if (!GITHUB_TOKEN || !PATIENTS_REPO) return;
+    if (!GITHUB_TOKEN || !PATIENTS_REPO || calendarBusy) return false;
+    const generation = calendarGeneration;
     try {
-        const res = await axios.get(`https://api.github.com/repos/${PATIENTS_REPO}/contents/appointments.json`, {
-            headers: { 'Authorization': `token ${GITHUB_TOKEN}` }
+        const res = await axios.get('https://api.github.com/repos/' + PATIENTS_REPO + '/contents/appointments.json', {
+            timeout:15000, headers:{Authorization:'token ' + GITHUB_TOKEN}
         });
-        appointments = JSON.parse(Buffer.from(res.data.content, 'base64').toString('utf8'));
+        const data = JSON.parse(Buffer.from(res.data.content,'base64').toString('utf8'));
+        if (!Array.isArray(data) || generation !== calendarGeneration || calendarBusy) return false;
+        appointments = data;
+        lastCalendar = JSON.stringify(data);
         appointmentsSha = res.data.sha;
-        console.log(`📅 Завантажено записів на прийом: ${appointments.length}`);
-    } catch (e) {
-        appointments = [];
+        calendarReady = true;
+        return true;
+    } catch (err) {
+        if (err.response?.status === 404 && !appointmentsSha && generation === calendarGeneration && !calendarBusy) {
+            calendarReady = true;
+            return true;
+        }
+        return false;
     }
 }
 
 async function saveAppointmentsToGitHub() {
-    if (!GITHUB_TOKEN || !PATIENTS_REPO) return false;
+    if (!calendarReady || calendarBusy) return false;
+    calendarBusy = true;
+    calendarGeneration++;
+    const snapshot = JSON.stringify(appointments);
     try {
-        const url = `https://api.github.com/repos/${PATIENTS_REPO}/contents/appointments.json`;
-        let sha = appointmentsSha;
-        if (!sha) {
-            try {
-                const getRes = await axios.get(url, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } });
-                sha = getRes.data.sha;
-            } catch (e) {}
-        }
-        const contentEncoded = Buffer.from(JSON.stringify(appointments, null, 2), 'utf8').toString('base64');
+        const url = 'https://api.github.com/repos/' + PATIENTS_REPO + '/contents/appointments.json';
         const res = await axios.put(url, {
-            message: `Оновлення записів на прийом`,
-            content: contentEncoded,
-            sha: sha || undefined
-        }, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } });
+            message:'Оновлення записів на прийом',content:Buffer.from(snapshot).toString('base64'),sha:appointmentsSha || undefined
+        }, {timeout:20000,headers:{Authorization:'token ' + GITHUB_TOKEN}});
         appointmentsSha = res.data.content.sha;
+        lastCalendar = snapshot;
         return true;
-    } catch (e) { return false; }
+    } catch {
+        appointments = JSON.parse(lastCalendar);
+        return false;
+    } finally { calendarBusy = false; }
 }
 
-// ==========================================
-// 2Б. МЕДИЧНІ КАРТКИ ПАЦІЄНТІВ (ПРИВАТНИЙ РЕПОЗИТОРІЙ)
-// ==========================================
-// Кожен пацієнт — окремий файл у ПРИВАТНОМУ репозиторії (не тому, що обслуговує
-// публічний сайт через GitHub Pages). Ім'я файлу — хеш email, а не сам email,
-// щоб навіть у службових URL/логах не світилась реальна адреса.
 const CONSULTATION_PRICE_UAH = 400;
 
 function patientFileKey(email) {
@@ -816,13 +809,7 @@ async function savePatientRecord(email, record) {
     const key = patientFileKey(email);
     const url = `https://api.github.com/repos/${PATIENTS_REPO}/contents/patients/${key}.json`;
     try {
-        let sha = record._sha;
-        if (!sha) {
-            try {
-                const getRes = await axios.get(url, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } });
-                sha = getRes.data.sha;
-            } catch (e) {}
-        }
+        const sha = record._sha;
         const toSave = { ...record };
         delete toSave._sha;
         const contentEncoded = Buffer.from(JSON.stringify(toSave, null, 2), 'utf8').toString('base64');
@@ -837,13 +824,19 @@ async function savePatientRecord(email, record) {
     }
 }
 
-async function listPatientSummaries() {
+function patientScope(auth,req) {
+    if (auth.isAdmin) return null;
+    const emails = appointments.filter(a => a.doctorLogin === auth.login && a.status !== 'cancelled').map(a => a.patientEmail);
+    return new Set([...emails,...(req.consultPatients || [])].filter(Boolean).map(patientFileKey));
+}
+
+async function listPatientSummaries(scope) {
     if (!GITHUB_TOKEN || !PATIENTS_REPO) return [];
     try {
         const listRes = await axios.get(`https://api.github.com/repos/${PATIENTS_REPO}/contents/patients`, {
             headers: { 'Authorization': `token ${GITHUB_TOKEN}` }
         });
-        const files = (listRes.data || []).filter(f => f.name.endsWith('.json'));
+        const files = (listRes.data || []).filter(f => f.name.endsWith('.json') && (!scope || scope.has(f.name.slice(0,-5))));
         const records = await Promise.all(files.map(async f => {
             try {
                 const key = f.name.replace(/\.json$/, '');
@@ -948,6 +941,19 @@ app.post('/api/gemini/image', async (req, res) => {
 // 4. СИСТЕМА КОРИСТУВАЧІВ ТА АВТОРИЗАЦІЯ (ЧЕРЕЗ GITHUB)
 // ==========================================
 
+let accountQueue = Promise.resolve();
+function addAccount(user) {
+    const result = accountQueue.then(async () => {
+        if (!usersReady || usersDB.some(u => u.email?.toLowerCase() === user.email.toLowerCase())) return false;
+        usersDB.push(user);
+        if (await saveUsersToGitHub()) return true;
+        usersDB = usersDB.filter(u => u !== user);
+        return false;
+    });
+    accountQueue = result.catch(() => false);
+    return result;
+}
+
 app.post('/api/register', authRateLimiter, async (req, res) => {
     try {
         const { email, password, name, fullName, birthDate, phone, website, elapsedMs, human } = req.body;
@@ -955,6 +961,7 @@ app.post('/api/register', authRateLimiter, async (req, res) => {
         // --- Захист від ботів/спаму ---
         if (website) return res.json({ error: "Реєстрацію відхилено." });                    // honeypot заповнений = бот
         if (human !== true) return res.json({ error: "Підтвердіть, що ви не робот." });        // чекбокс «я не робот»
+        if (req.body.terms !== true) return res.status(400).json({error:'Підтвердьте ознайомлення з умовами та політикою конфіденційності.'});
         if (typeof elapsedMs === 'number' && elapsedMs < 2500) {                                // форму заповнено миттєво = бот
             return res.json({ error: "Занадто швидко. Заповніть форму й спробуйте ще раз." });
         }
@@ -964,7 +971,7 @@ app.post('/api/register', authRateLimiter, async (req, res) => {
         const displayName = String(fullName || name || '').trim();
         if (!em || !password || !displayName) return res.json({ error: "Заповніть ПІБ, email і пароль." });
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return res.json({ error: "Некоректний email." });
-        if (String(password).length < 6) return res.json({ error: "Пароль має бути мінімум 6 символів." });
+        if (typeof password !== 'string' || password.length < 10 || Buffer.byteLength(password) > 72 || em.length > 254) return res.status(400).json({error:'Перевірте пошту й пароль (від 10 символів до 72 байтів).'});
         if (phone && !/^[+()\d\s-]{7,20}$/.test(String(phone))) return res.json({ error: "Некоректний номер телефону." });
         if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(birthDate))) return res.json({ error: "Некоректна дата народження." });
         if (usersDB.find(u => (u.email || '').toLowerCase() === em)) {
@@ -973,9 +980,8 @@ app.post('/api/register', authRateLimiter, async (req, res) => {
 
         // Публічний users.json тримаємо мінімальним (без телефону/дати — це PII).
         const hashedPassword = await bcrypt.hash(password, 10);
-        const newUser = { email: em, password: hashedPassword, name: displayName.slice(0, 150), status: "free", clips_left: 1, createdAt: new Date().toISOString() };
-        usersDB.push(newUser);
-        await saveUsersToGitHub();
+        const newUser = { email: em, termsVersion: req.body.terms === true ? '2026-12-21' : undefined, password: hashedPassword, name: displayName.slice(0, 150), status: "free", clips_left: 1, createdAt: new Date().toISOString() };
+        if (!(await addAccount(newUser))) return res.status(503).json({error:'Обліковий запис не збережено. Спробуйте пізніше.'});
 
         // ПІБ/телефон/дату народження зберігаємо у ПРИВАТНІЙ медкартці (не в публічному репо).
         try {
@@ -988,14 +994,15 @@ app.post('/api/register', authRateLimiter, async (req, res) => {
         } catch (e) { /* профіль можна дозаповнити пізніше в кабінеті */ }
 
         res.json({ success: true, user: sanitizeUser(newUser), token: signUser(newUser.email) });
-    } catch (e) { res.status(500).json({ error: e.message }); }
+    } catch (e) { res.status(500).json({ error: 'Операція не вдалася. Повторіть спробу пізніше.' }); }
 });
 
 // Універсальний вхід: лікар / адмін / пацієнт. Повертає role для маршрутизації.
 app.post('/api/login', authRateLimiter, async (req, res) => {
     try {
         const { email, password } = req.body; // "email" — це або логін лікаря, або email пацієнта
-        const id = String(email || '').trim();
+        if (typeof email !== 'string' || typeof password !== 'string' || !password || email.length > 254 || password.length > 1024) return res.status(400).json({error:'Перевірте дані входу.'});
+        const id = email.trim();
 
         // 1) Лікар або адміністратор (логіни з DOCTORS_JSON / administration@dev.com)
         const dAuth = getDoctorAuth(id, password);
@@ -1011,7 +1018,7 @@ app.post('/api/login', authRateLimiter, async (req, res) => {
         }
 
         res.json({ error: "Невірний логін або пароль" });
-    } catch (e) { res.status(500).json({ error: e.message }); }
+    } catch (e) { res.status(500).json({ error: 'Операція не вдалася. Повторіть спробу пізніше.' }); }
 });
 
 const GOOGLE_SIGNIN_CLIENT = process.env.GOOGLE_SIGNIN_CLIENT || '724333690730-kjj7rl1tn72vq452flbdhb1ngq3q7dqd.apps.googleusercontent.com';
@@ -1023,7 +1030,8 @@ app.post('/api/social-auth', authRateLimiter, async (req, res) => {
             const email = String(req.body.email || '').trim(), name = req.body.name;
             if (!email) return res.status(400).json({ error: "Email обов'язковий" });
             let user = usersDB.find(u => u.email === email);
-            if (!user) { user = { email, name, status: "free", clips_left: 1 }; usersDB.push(user); await saveUsersToGitHub(); }
+            if (!user && req.body.terms !== true) return res.status(400).json({error:'Підтвердьте умови реєстрації.'});
+            if (!user) { user = { email, name, createdAt:new Date().toISOString(), termsVersion:req.body.terms === true ? '2026-12-21' : undefined, status: "free", clips_left: 1 }; if (!(await addAccount(user))) return res.status(503).json({error:'Не вдалося зберегти обліковий запис.'}); }
             return res.json({ success: true, user: sanitizeUser(user) });
         }
         if (!cred) return res.status(400).json({ error: 'Оновіть сторінку й спробуйте ще раз' });
@@ -1033,12 +1041,12 @@ app.post('/api/social-auth', authRateLimiter, async (req, res) => {
         const email = String(g.email).toLowerCase(), name = String(g.name || '').slice(0, 150);
         let user = usersDB.find(u => (u.email || '').toLowerCase() === email);
         if (!user) {
-            user = { email, name, status: "free", clips_left: 1 };
-            usersDB.push(user);
-            await saveUsersToGitHub();
+            if (req.body.terms !== true) return res.status(400).json({error:'Для першого входу відкрийте реєстрацію та підтвердьте умови.'});
+            user = { email, name, termsVersion:'2026-12-21', createdAt:new Date().toISOString(), status: "free", clips_left: 1 };
+            if (!(await addAccount(user))) return res.status(503).json({error:'Не вдалося зберегти обліковий запис.'});
         }
         res.json({ success: true, user: sanitizeUser(user), token: signUser(user.email) });
-    } catch (e) { res.status(500).json({ error: e.message }); }
+    } catch (e) { res.status(500).json({ error: 'Операція не вдалася. Повторіть спробу пізніше.' }); }
 });
 
 // ==========================================
@@ -1263,6 +1271,7 @@ function compressAudio(inputPath, outputPath) {
 }
 
 app.post('/api/sync-lyrics', upload.single('audio'), async (req, res) => {
+    if (!req.file) return res.status(400).json({ error: 'Оберіть аудіофайл' });
     let compressedPath = null;
     try {
         if (!GEMINI_API_KEY) return res.status(500).json({ error: "Немає GEMINI_API_KEY" });
@@ -1720,8 +1729,8 @@ app.post('/api/admin/doctors/save', authRateLimiter, async (req, res) => {
     if (clash) return res.status(400).json({ error: "Лікар з таким логіном уже є" });
     const ex = orig ? doctorsList.find(x => x.login === orig) : null;
     const pass = String(d.password || '');
-    if (!ex && pass.length < 6) return res.status(400).json({ error: "Пароль нового лікаря — щонайменше 6 символів" });
-    if (pass && pass.length < 6) return res.status(400).json({ error: "Пароль — щонайменше 6 символів" });
+    if (!ex && pass.length < 12) return res.status(400).json({ error: "Пароль нового лікаря — щонайменше 12 символів" });
+    if (pass && pass.length < 12) return res.status(400).json({ error: "Пароль — щонайменше 12 символів" });
     if (ex) {
         if (ex.login !== newLogin) appointments.forEach(a => { if (a.doctorLogin === ex.login) a.doctorLogin = newLogin; });
         ex.login = newLogin; ex.name = name; if (pass) ex.password = pass;
@@ -1743,6 +1752,7 @@ app.post('/api/admin/doctors/delete', authRateLimiter, async (req, res) => {
 // Кожен лікар бачить усіх пацієнтів (спільний доступ), але заходить під своїм паролем,
 // щоб нотатки й призначення підписувалися його іменем.
 function getDoctorAuth(login, password) {
+    if (typeof login !== 'string' || typeof password !== 'string' || !login.trim() || !password) return null;
     const l = (login || '').trim();
     const p = password || '';
     const doc = doctorsList.find(d => d && typeof d.login === 'string' && d.login.toLowerCase() === l.toLowerCase() && d.password === p);
@@ -1784,6 +1794,11 @@ app.put('/api/patient/profile', authRateLimiter, async (req, res) => {
         record.fullName = (fullName || '').slice(0, 200);
         record.phone = (phone || '').slice(0, 40);
         record.birthDate = (birthDate || '').slice(0, 20);
+        if (medicalHistory != null && typeof medicalHistory !== 'string') return res.status(400).json({error:'Перевірте опис скарг.'});
+        if (medicalHistory?.trim() && medicalHistory !== record.medicalHistory) {
+            if (req.body.healthConsent !== true) return res.status(400).json({error:'Потрібна окрема згода на обробку даних про здоров’я.'});
+            if (req.body.healthConsent === true) record.historyConsent = { at: new Date().toISOString(), version: '2026-12-21' };
+        }
         record.medicalHistory = (medicalHistory || '').slice(0, 5000);
         if (!record.consultations) record.consultations = [];
 
@@ -1871,11 +1886,15 @@ app.post('/api/patient/documents', authRateLimiter, async (req, res) => {
         if (!record) record = { email, fullName: '', phone: '', birthDate: '', medicalHistory: '', consultations: [] };
         if (!record.documents) record.documents = [];
 
+        if (req.body.healthConsent !== true) return res.status(400).json({error:'Підтвердьте передачу документа фахівцю.'});
+        if (typeof driveFileId !== 'string' || !/^[\w-]{8,180}$/.test(driveFileId) || typeof name !== 'string') return res.status(400).json({error:'Перевірте документ.'});
         record.documents.push({
+            shareConsent: req.body.shareWith === 'andreygerc11@gmail.com' && req.body.healthConsent === true ? req.body.shareWith : null,
+            consentVersion: req.body.healthConsent === true ? '2026-12-21' : undefined,
             id: Date.now(),
             name: (name || 'Документ').slice(0, 200),
             driveFileId,
-            webViewLink: webViewLink || null,
+            webViewLink: 'https://drive.google.com/open?id=' + driveFileId,
             mimeType: mimeType || null,
             uploadedAt: new Date().toISOString()
         });
@@ -1905,9 +1924,11 @@ app.post('/api/patient/documents/delete', authRateLimiter, async (req, res) => {
 app.post('/api/patient/review', authRateLimiter, async (req, res) => {
     try {
         const { email, name, text } = req.body;
-        if (!email || !text || !text.trim()) return res.status(400).json({ error: "Текст відгуку обов'язковий" });
+        if (req.body.publish !== true) return res.status(400).json({error:'Підтвердьте згоду на публікацію.'});
+        if (!email || typeof text !== 'string' || !text || !text.trim()) return res.status(400).json({ error: "Текст відгуку обов'язковий" });
 
         siteReviews.push({
+            consentVersion: req.body.publish === true ? '2026-12-21' : undefined,
             id: Date.now(),
             email,
             name: (name || 'Пацієнт').slice(0, 100),
@@ -1928,7 +1949,8 @@ app.get('/api/reviews', (req, res) => {
 // КОНТЕНТ САЙТУ (CMS) — публічне читання + редагування тільки адміном
 // ==========================================
 app.get('/api/site-content', (req, res) => {
-    res.json(siteContent || {});
+    if (!siteContentReady) return res.status(503).json({error:'Вміст завантажується'});
+    res.json(siteContent);
 });
 
 const radarTickets = new Map();
@@ -1947,26 +1969,49 @@ app.get('/api/radar-ticket/:t', (req, res) => {
     res.json({ ok: !!exp && exp > Date.now() });
 });
 
+function validSiteLink(value) {
+    if (/[\x00-\x1f\\]/.test(value)) return false;
+    try {
+        const u = new URL(value, 'https://nadiya.pp.ua/');
+        return ['https:', 'http:', 'tel:', 'mailto:'].includes(u.protocol) && !u.username && !u.password;
+    } catch { return false; }
+}
+
 app.post('/api/admin/site-content', authRateLimiter, async (req, res) => {
-    const { login, password, content } = req.body;
-    if (!isValidWifeAuth(login, password)) return res.status(403).json({ error: "Доступ лише для адміністратора" });
-    if (!content || typeof content !== 'object' || Array.isArray(content)) {
-        return res.status(400).json({ error: "Некоректні дані" });
+    const { login, password, content, changes, expected } = req.body;
+    if (!isValidWifeAuth(login, password)) return res.status(403).json({error:'Потрібні права адміністратора'});
+    if (!siteContentReady || !GITHUB_TOKEN || !GITHUB_REPO || savingSite) return res.status(503).json({error:'Зачекайте кілька секунд і повторіть збереження.'});
+    const patch = changes !== undefined;
+    const input = patch ? changes : content;
+    const valid = v => v && typeof v === 'object' && !Array.isArray(v);
+    if (!valid(input) || (patch && !valid(expected))) return res.status(400).json({error:'Перевірте формат змін.'});
+    const next = Object.assign(Object.create(null), patch ? siteContent : {});
+    const conflicts = [];
+    for (const [key,value] of Object.entries(input)) {
+        if (!key || key.length > 200 || Object.hasOwn(Object.prototype, key) || key === 'prototype' || /[\x00-\x1f"<>\\]/.test(key)) return res.status(400).json({error:'Некоректне ім’я поля.'});
+        if (patch && (!Object.hasOwn(expected,key) || ((siteContent[key] ?? null) !== expected[key] && (siteContent[key] ?? null) !== value))) conflicts.push(key);
+        if (patch && value === null) { delete next[key]; continue; }
+        const limit = /^(b:|f:|o:|theme$|pages$)/.test(key) ? 120000 : 16000;
+        if (typeof value !== 'string' || value.length > limit) return res.status(400).json({error:'Перевірте розмір поля ' + key});
+        if (/^h:/.test(key) && !validSiteLink(value)) return res.status(400).json({error:'Неприпустима адреса посилання.'});
+        next[key] = value;
     }
-    // Зберігаємо лише рядкові значення (плоский ключ→текст), обрізаємо надто довгі.
-    const cleaned = {};
-    for (const [k, v] of Object.entries(content)) {
-        const big = /^(b:|o:|theme$|pages$)/.test(String(k));   // блоки/порядок/дизайн/сторінки — JSON
-        if (typeof v === 'string') cleaned[String(k).slice(0, 100)] = v.slice(0, big ? 60000 : 4000);
-    }
-    if (!siteContentReady) return res.status(503).json({ error: "Сервер ще завантажує вміст сайту — спробуйте за хвилину" });
-    const prev = siteContent;
-    const was = Object.keys(prev || {}).length;
-    if (was > 10 && Object.keys(cleaned).length < was / 2 && !req.body.force) return res.status(409).json({ error: "Схоже, вміст сайту не завантажився до кінця — збереження скасовано, щоб нічого не стерти. Оновіть сторінку й спробуйте ще раз." });
-    siteContent = cleaned;
-    const saved = await saveSiteContentToGitHub();
-    if (!saved) { siteContent = prev; return res.status(500).json({ error: "Не вдалося зберегти — спробуйте ще раз за хвилину" }); }
-    res.json({ success: true });
+    if (conflicts.length) return res.status(409).json({conflicts, error:'Інша сесія змінила ті самі поля. Збережіть копію чернетки й оновіть сторінку.'});
+    const was = Object.keys(siteContent).length;
+    if (!patch && was > 10 && Object.keys(next).length < was / 2 && req.body.force !== true) return res.status(409).json({error:'Збереження скасовано, щоб не втратити вміст.'});
+    if (Buffer.byteLength(JSON.stringify(next,null,2)) > 1000000) return res.status(413).json({error:'Забагато вмісту для одного файлу. Зменште розмір блоків.'});
+    savingSite = true;
+    try {
+        await saveSiteContentToGitHub(next);
+        res.json({success:true});
+    } catch (err) {
+        if ([409,422].includes(err.response?.status)) {
+            siteContentReady = false;
+            await syncSiteContentFromGitHub();
+            return res.status(409).json({error:'Вміст на сервері змінився. Повторіть збереження після оновлення.'});
+        }
+        res.status(503).json({error:'Не вдалося зберегти. Спробуйте ще раз пізніше.'});
+    } finally { savingSite = false; }
 });
 
 // Завантаження зображень/дипломів у публічний репо (лише адмін). Повертає URL,
@@ -1982,10 +2027,17 @@ app.post('/api/admin/upload', authRateLimiter, async (req, res) => {
     const mime = m[1];
     const b64 = m[2];
     const extMap = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
-    const ext = extMap[mime];
+    const ext = Object.hasOwn(extMap,mime) ? extMap[mime] : null;
     if (!ext) return res.status(400).json({ error: "Дозволені лише зображення (JPG/PNG/WEBP), PDF або відео (MP4/WEBM/MOV)" });
 
     const bytes = Buffer.from(b64, 'base64');
+    const starts = hex => bytes.subarray(0,hex.length/2).equals(Buffer.from(hex,'hex'));
+    const matchType = {
+        jpg: starts('ffd8ff'), png: starts('89504e470d0a1a0a'), gif: starts('474946383761') || starts('474946383961'),
+        webp: starts('52494646') && bytes.toString('ascii',8,12) === 'WEBP', pdf: starts('255044462d'),
+        mp4: bytes.toString('ascii',4,8) === 'ftyp', mov: bytes.toString('ascii',4,8) === 'ftyp', webm: starts('1a45dfa3')
+    };
+    if (bytes.length < 12 || !matchType[ext] || bytes.toString('base64') !== b64) return res.status(400).json({error:'Формат файлу не відповідає його вмісту.'});
     const maxMb = /^video\//.test(mime) ? 35 : 5;
     if (bytes.length > maxMb * 1024 * 1024) return res.status(400).json({ error: `Файл завеликий (макс ${maxMb} МБ)` });
 
@@ -2013,10 +2065,10 @@ app.post('/api/admin/upload', authRateLimiter, async (req, res) => {
 
 const uploadCache = new Map();
 let uploadCacheBytes = 0;
-const UPLOAD_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf' };
+const UPLOAD_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf', mp4:'video/mp4', mov:'video/quicktime', webm:'video/webm' };
 app.get('/uploads/:file', async (req, res) => {
     const f = String(req.params.file || '');
-    const m = f.match(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,90}\.(jpg|png|webp|gif|pdf)$/);
+    const m = f.match(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,90}\.(jpg|png|webp|gif|pdf|mp4|mov|webm)$/);
     if (!m || !GITHUB_TOKEN || !GITHUB_REPO) return res.status(404).end();
     try {
         let buf = uploadCache.get(f);
@@ -2041,12 +2093,17 @@ function publicDoctorsList() {
     return doctorsList.map(d => ({ login: d.login, name: d.name || d.login }));
 }
 function isWeekday(dateStr) {
-    const d = new Date(dateStr + 'T00:00:00');
-    const day = d.getDay(); // 0=нд, 6=сб
-    return day >= 1 && day <= 5;
+    if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+    const d = new Date(dateStr + 'T00:00:00Z');
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === dateStr && d.getUTCDay() >= 1 && d.getUTCDay() <= 5;
+}
+function futureSlot(date,time) {
+    const now = new Date();
+    const today = kyivDay(now);
+    const minutes = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
+    return (date > today || date === today && time > minutes) && Date.parse(date) - Date.parse(today) <= 60*86400000;
 }
 
-// Список лікарів для вибору пацієнтом (без паролів)
 app.get('/api/doctors', (req, res) => {
     res.json(publicDoctorsList());
 });
@@ -2058,7 +2115,7 @@ app.post('/api/appointments/slots', authRateLimiter, (req, res) => {
     const taken = appointments
         .filter(a => a.doctorLogin === doctorLogin && a.date === date && a.status !== 'cancelled')
         .map(a => a.time);
-    const slots = SLOT_TIMES.map(t => ({ time: t, taken: taken.includes(t) }));
+    const slots = SLOT_TIMES.map(t => ({ time: t, taken: taken.includes(t) || !futureSlot(date,t) }));
     res.json({ date, weekday: isWeekday(date), slots });
 });
 
@@ -2067,7 +2124,7 @@ function freeSlotsFor(doctorLogin, date) {
     const taken = appointments
         .filter(a => a.doctorLogin === doctorLogin && a.date === date && a.status !== 'cancelled')
         .map(a => a.time);
-    return SLOT_TIMES.filter(t => !taken.includes(t));
+    return SLOT_TIMES.filter(t => !taken.includes(t) && futureSlot(date,t));
 }
 
 // Спільна логіка бронювання прийому (сайт і бот). Кидає Error з .code при помилці.
@@ -2081,10 +2138,9 @@ async function bookAppointmentCore(email, doctorLogin, date, time, telegramChatI
     if (!doctor) throw fail('NO_DOCTOR');
     if (!SLOT_TIMES.includes(time)) throw fail('BAD_TIME');
     if (!isWeekday(date)) throw fail('NOT_WEEKDAY');
-    const slotDate = new Date(`${date}T${time}:00`);
-    if (isNaN(slotDate.getTime()) || slotDate.getTime() < Date.now()) throw fail('PAST');
+    if (!futureSlot(date,time)) throw fail('PAST');
 
-    await syncAppointmentsFromGitHub(); // свіжий стан перед перевіркою накладок
+    if (!await syncAppointmentsFromGitHub()) throw fail('SAVE_FAILED');
     const clash = appointments.find(a => a.doctorLogin === doctorLogin && a.date === date && a.time === time && a.status !== 'cancelled');
     if (clash) throw fail('TAKEN');
 
@@ -2112,7 +2168,7 @@ async function bookAppointmentCore(email, doctorLogin, date, time, telegramChatI
         } catch (e) {}
     }
 
-    await sendTelegramMessage(`📅 Новий запис на прийом\nЛікар: ${appt.doctorName}\nДата: ${date} ${time}\nПацієнт: ${user.email}`);
+    await sendTelegramMessage(`📅 Новий запис на прийом · ${date} ${time}. Деталі в кабінеті.`);
     return appt;
 }
 
@@ -2154,10 +2210,11 @@ app.post('/api/appointments/my', authRateLimiter, (req, res) => {
 app.post('/api/appointments/cancel', authRateLimiter, async (req, res) => {
     const { email, id } = req.body;
     const normEmail = String(email || '').trim().toLowerCase();
+    if (!await syncAppointmentsFromGitHub()) return res.status(503).json({error:'Не вдалося оновити розклад.'});
     const appt = appointments.find(a => a.id === id && (a.patientEmail || '').toLowerCase() === normEmail);
     if (!appt) return res.status(404).json({ error: "Запис не знайдено" });
     appt.status = 'cancelled';
-    await saveAppointmentsToGitHub();
+    if (!await saveAppointmentsToGitHub()) return res.status(503).json({error:'Запис не скасовано. Спробуйте знову.'});
     res.json({ success: true });
 });
 
@@ -2194,10 +2251,9 @@ async function sendEmail(to, subject, html) {
         await axios.post('https://api.resend.com/emails',
             { from: EMAIL_FROM, to: [to], subject, html },
             { headers: { Authorization: `Bearer ${EMAIL_API_KEY}`, 'Content-Type': 'application/json' } });
-        console.log(`✉️ Лист надіслано пацієнту: ${to}`);
         return true;
     } catch (e) {
-        console.error('❌ Не вдалося надіслати email:', e.response && e.response.data ? JSON.stringify(e.response.data) : e.message);
+        console.error('Не вдалося надіслати лист', e.response?.status || 0);
         return false;
     }
 }
@@ -2212,14 +2268,13 @@ app.post('/api/doctor/appointment/update', authRateLimiter, async (req, res) => 
     const { login, password, id, date, time } = req.body;
     const auth = getDoctorAuth(login, password);
     if (!auth) return res.status(403).json({ error: "Невірний логін або пароль" });
-    await syncAppointmentsFromGitHub();
+    if (!await syncAppointmentsFromGitHub()) return res.status(503).json({error:'Оновіть розклад і спробуйте ще раз.'});
     const appt = appointments.find(a => a.id === id && a.status !== 'cancelled');
     if (!appt) return res.status(404).json({ error: "Запис не знайдено" });
     if (!auth.isAdmin && appt.doctorLogin !== auth.login) return res.status(403).json({ error: "Це не ваш запис" });
     if (!SLOT_TIMES.includes(time)) return res.status(400).json({ error: "Некоректний час" });
     if (!isWeekday(date)) return res.status(400).json({ error: "Прийом лише у робочі дні (Пн–Пт)" });
-    const slotDate = new Date(`${date}T${time}:00`);
-    if (isNaN(slotDate.getTime()) || slotDate.getTime() < Date.now()) return res.status(400).json({ error: "Оберіть майбутню дату й час" });
+    if (!futureSlot(date,time)) return res.status(400).json({ error: "Оберіть майбутню дату й час" });
     const clash = appointments.find(a => a.id !== id && a.doctorLogin === appt.doctorLogin && a.date === date && a.time === time && a.status !== 'cancelled');
     if (clash) return res.status(409).json({ error: "Цей час уже зайнятий, оберіть інший" });
 
@@ -2245,7 +2300,7 @@ app.post('/api/doctor/appointment/cancel', authRateLimiter, async (req, res) => 
     const { login, password, id } = req.body;
     const auth = getDoctorAuth(login, password);
     if (!auth) return res.status(403).json({ error: "Невірний логін або пароль" });
-    await syncAppointmentsFromGitHub();
+    if (!await syncAppointmentsFromGitHub()) return res.status(503).json({error:'Оновіть розклад і спробуйте ще раз.'});
     const appt = appointments.find(a => a.id === id);
     if (!appt) return res.status(404).json({ error: "Запис не знайдено" });
     if (!auth.isAdmin && appt.doctorLogin !== auth.login) return res.status(403).json({ error: "Це не ваш запис" });
@@ -2268,16 +2323,21 @@ app.post('/api/doctor/appointment/cancel', authRateLimiter, async (req, res) => 
 // ==========================================
 app.post('/api/doctor/patients', authRateLimiter, async (req, res) => {
     const { login, password } = req.body;
-    if (!getDoctorAuth(login, password)) return res.status(403).json({ error: "Невірний логін або пароль" });
-    const summaries = await listPatientSummaries();
+    const auth = getDoctorAuth(login,password);
+    if (!auth) return res.status(403).json({error:'Увійдіть до кабінету'});
+    const scope = patientScope(auth,req);
+    if (scope && !scope.size) return res.json([]);
+    const summaries = await listPatientSummaries(scope);
     res.json(summaries);
 });
 
 app.post('/api/doctor/patient', authRateLimiter, async (req, res) => {
     const { login, password, email } = req.body;
-    if (!getDoctorAuth(login, password)) return res.status(403).json({ error: "Невірний логін або пароль" });
+    const auth = getDoctorAuth(login,password);
+    if (!auth) return res.status(403).json({ error: "Невірний логін або пароль" });
     if (!email) return res.status(400).json({ error: "Email обов'язковий" });
 
+    if (!auth.isAdmin && !patientScope(auth,req).has(patientFileKey(email))) return res.status(403).json({error:'Картка доступна фахівцю, до якого записано пацієнта.'});
     const record = await getPatientRecord(email);
     if (!record) return res.status(404).json({ error: "Пацієнта не знайдено" });
     res.json(sanitizePatientRecord(record));
@@ -2289,11 +2349,13 @@ app.post('/api/doctor/patient/note', authRateLimiter, async (req, res) => {
     if (!noteAuth) return res.status(403).json({ error: "Невірний логін або пароль" });
     if (!email) return res.status(400).json({ error: "Email обов'язковий" });
 
+    if (!noteAuth.isAdmin && !patientScope(noteAuth,req).has(patientFileKey(email))) return res.status(403).json({error:'Картка доступна фахівцю, до якого записано пацієнта.'});
     const record = await getPatientRecord(email);
     if (!record) return res.status(404).json({ error: "Пацієнта не знайдено" });
     if (!record.consultations) record.consultations = [];
 
     let consultation = record.consultations.find(c => c.id === consultationId);
+    if (consultation && !noteAuth.isAdmin && (consultation.doctorLogin ? consultation.doctorLogin !== noteAuth.login : consultation.doctorName && consultation.doctorName !== noteAuth.name)) return res.status(403).json({error:'Висновок іншого фахівця доступний лише для читання.'});
     if (!consultation) {
         // Дозволяємо лікарю додати нотатку навіть без окремої оплаченої консультації
         // (наприклад, після очного прийому) — створюємо запис вручну.
@@ -2301,6 +2363,7 @@ app.post('/api/doctor/patient/note', authRateLimiter, async (req, res) => {
         record.consultations.push(consultation);
     }
     // Підпис — ім'я лікаря, під яким виконано вхід (адмін може вказати ім'я вручну).
+    if (!noteAuth.isAdmin) consultation.doctorLogin = noteAuth.login;
     consultation.doctorName = ((noteAuth.isAdmin && doctorName) ? doctorName : noteAuth.name).slice(0, 200);
     consultation.notes = (notes || '').slice(0, 5000);
     consultation.prescription = (prescription || '').slice(0, 5000);
@@ -2347,7 +2410,7 @@ app.post('/api/doctor/patient/delete', authRateLimiter, async (req, res) => {
 
     // 3) Його записи на прийом
     try {
-        await syncAppointmentsFromGitHub();
+        if (!await syncAppointmentsFromGitHub()) throw new Error('calendar');
         const before = appointments.length;
         appointments = appointments.filter(a => (a.patientEmail || '').toLowerCase() !== emailLc);
         removed.appointments = before - appointments.length;
@@ -2382,7 +2445,7 @@ app.post('/api/doctor/verify', authRateLimiter, (req, res) => {
     const { login, password } = req.body;
     const auth = getDoctorAuth(login, password);
     if (!auth) return res.status(403).json({ error: "Невірний логін або пароль" });
-    res.json({ success: true, doctorName: auth.name, staffToken: signStaff(login) });
+    res.json({ success: true, doctorName: auth.name, isAdmin: !!auth.isAdmin, staffToken: signStaff(login.trim()) });
 });
 
 // Редагування блогу / медхабу — доступне КОЖНОМУ лікарю (getDoctorAuth); публікація
@@ -2394,7 +2457,7 @@ app.post('/api/wife-blog/verify', authRateLimiter, (req, res) => {
     res.status(403).json({ error: "Невірний логін або пароль" });
 });
 
-app.post('/api/staff/app-login', async (req, res) => {
+app.post('/api/staff/app-login', authRateLimiter, async (req, res) => {
     const { login, password } = req.body || {};
     if (!getDoctorAuth(login, password)) return res.status(403).json({ error: "Сесія закінчилась — увійдіть знову" });
     try {
@@ -2506,6 +2569,7 @@ app.post('/api/hit', visitLimiter, express.text({ type: '*/*', limit: '4kb' }), 
     const ua = String(req.headers['user-agent'] || '');
     if (!ua || BOT_RE.test(ua)) return;
     let b = {}; try { b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}); } catch (e) { return; }
+    if (b?.consent !== true || !['/','/contacts','/blog','/medical_hub','/apps','/music','/music-new','/privacy_policy','/public_offer'].includes(b.p)) return;
     let path = String(b.p || '/').split(/[?#]/)[0].slice(0, 120).replace(/\/index\.html$/, '/').replace(/\.html$/, '');
     if (!path.startsWith('/') || /18gv1fo83aca9rlf7jz7rvqu/.test(path)) return;
     const now = new Date(), day = kyivDay(now);
@@ -2545,6 +2609,12 @@ app.post('/api/admin/visits', (req, res) => {
 setInterval(saveVisits, 5 * 60 * 1000);
 process.on('SIGTERM', () => { saveVisits().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 8000); });
 loadVisits();
+
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status === 413 || err.code === 'LIMIT_FILE_SIZE' ? 413 : err instanceof multer.MulterError || err.status === 400 ? 400 : 500;
+    res.status(status).json({error:status === 413 ? 'Дані завеликі' : status === 400 ? 'Перевірте формат даних' : 'Помилка сервера'});
+});
 
 const PORT = process.env.PORT || 10000;
 

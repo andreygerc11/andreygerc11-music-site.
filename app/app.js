@@ -2,7 +2,16 @@
 // Та сама сторінка — для пацієнта, лікаря й адміністратора (у застосунку на телефоні й у браузері).
 'use strict';
 (() => {
-  const API = (new URLSearchParams(location.search).get('api') || 'https://family-radar-server.onrender.com/nadiya/api').replace(/\/$/, '');
+  const API = 'https://family-radar-server.onrender.com/nadiya/api';
+  const version = '2026-12-21';
+  const notice = (label, control) => h('label', {class:'check'}, control, h('span', {}, label + ' ', h('a',{href:'/privacy_policy.html', target:'_blank',rel:'noopener noreferrer',text:'Захист даних'})));
+  const checkbox = () => h('input',{type:'checkbox'});
+  const offer = () => h('a',{href:'/public_offer.html',target:'_blank',rel:'noopener noreferrer',text:'Умови та повернення коштів'});
+  const destination = () => {
+    const target = S.me?.role === 'patient' && sessionStorage.getItem('nadiya_booking') === '1' ? '#/book' : '#/';
+    sessionStorage.removeItem('nadiya_booking');
+    if (location.hash === target) route(); else location.hash = target;
+  };
   const $app = document.getElementById('app');
   const $toast = document.getElementById('toast');
   const NA = window.NadiyaApp || null; // міст Андроїд-застосунку (якщо відкрито в ньому)
@@ -121,6 +130,11 @@
       api('POST', '/logout', { body: pt ? { pushToken: pt } : {} }).catch(() => {}); // і сповіщення цього акаунта на цей телефон більше не йдуть
     }
     S.token = null; S.me = null; S.threads = [];
+    driveToken = null; driveTokenAt = 0;
+    sessionStorage.removeItem('nadiya_admin_creds');
+    sessionStorage.removeItem('nadiya_doctor_creds');
+    sessionStorage.removeItem('nadiya_booking');
+    store.set('hz_user', null);
     store.set('nadiya_token', null); store.set('nadiya_me', null);
     stopTimers();
     for (const u of S.blobs.values()) URL.revokeObjectURL(u);
@@ -147,6 +161,7 @@
 
   function viewLogin() {
     const err = h('div', { class: 'err', role: 'alert' });
+    const googleAgree = checkbox();
     const login = h('input', { type: 'text', autocomplete: 'username', required: true, inputmode: 'email' });
     const pass = h('input', { type: 'password', autocomplete: 'current-password', required: true });
     const btn = h('button', { class: 'btn primary block', type: 'submit', text: 'Увійти' });
@@ -154,7 +169,7 @@
       e.preventDefault(); err.textContent = ''; btn.disabled = true; btn.textContent = 'Входимо…';
       try {
         const d = await withWake(() => api('POST', '/login', { body: { login: login.value.trim(), password: pass.value } }), err);
-        saveAuth(d); location.hash = '#/';
+        saveAuth(d); destination();
       } catch (ex) { err.textContent = ex.message; }
       finally { btn.disabled = false; btn.textContent = 'Увійти'; }
     } },
@@ -163,7 +178,9 @@
       h('label', { class: 'f' }, 'Пошта (лікарі — логін)', login),
       h('label', { class: 'f' }, 'Пароль', pass),
       err, btn,
-      h('div', { class: 'or', text: 'або' }), googleButton(err),
+      h('div', { class: 'or', text: 'або' }),
+      notice('Для входу через Google погоджуюся передати ім’я й пошту та створити кабінет, якщо його ще немає.',googleAgree),
+      googleButton(err,googleAgree),
       h('div', { class: 'switch' }, 'Немає акаунта? ', h('button', { type: 'button', text: 'Зареєструватися', onclick: () => { location.hash = '#/register'; } })));
     $app.replaceChildren(topBar(), h('div', { class: 'center' }, form));
     if (window.matchMedia && matchMedia('(pointer:fine)').matches) login.focus(); // на телефоні клавіатура не вискакує сама
@@ -176,18 +193,18 @@
       email: h('input', { type: 'email', autocomplete: 'email', required: true }),
       phone: h('input', { type: 'tel', autocomplete: 'tel', placeholder: '+380…' }),
       birthDate: h('input', { type: 'date' }),
-      password: h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: '6' }),
+      password: h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: '10', maxlength:'72' }),
     };
     const agree = h('input', { type: 'checkbox', required: true });
     const btn = h('button', { class: 'btn primary block', type: 'submit', text: 'Створити акаунт' });
     const form = h('form', { class: 'card auth', onsubmit: async (e) => {
       e.preventDefault(); err.textContent = '';
-      if (f.password.value.length < 6) { err.textContent = 'Пароль — щонайменше 6 символів.'; return; }
+      if (f.password.value.length < 10 || new TextEncoder().encode(f.password.value).length > 72) { err.textContent = 'Пароль має містити щонайменше 10 символів і займати до 72 байтів.'; return; }
       btn.disabled = true; btn.textContent = 'Створюємо…';
       try {
-        const body = { fullName: f.fullName.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), birthDate: f.birthDate.value, password: f.password.value };
+        const body = { fullName: f.fullName.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), birthDate: f.birthDate.value, password: f.password.value, terms:agree.checked, version };
         const d = await withWake(() => api('POST', '/register', { body }), err);
-        saveAuth(d); location.hash = '#/';
+        saveAuth(d); destination();
       } catch (ex) { err.textContent = ex.message; }
       finally { btn.disabled = false; btn.textContent = 'Створити акаунт'; }
     } },
@@ -197,12 +214,12 @@
       h('label', { class: 'f' }, 'Пошта', f.email),
       h('label', { class: 'f' }, 'Телефон', f.phone),
       h('label', { class: 'f' }, 'Дата народження', f.birthDate),
-      h('label', { class: 'f' }, 'Пароль (від 6 символів)', f.password),
+      h('label', { class: 'f' }, 'Пароль (від 10 символів)', f.password),
       h('label', { class: 'check' }, agree, h('span', {}, 'Погоджуюсь на обробку персональних даних згідно з ',
         h('a', { href: '/privacy_policy', target: '_blank', rel: 'noopener', text: 'Політикою конфіденційності' }), ' і приймаю ',
         h('a', { href: '/public_offer', target: '_blank', rel: 'noopener', text: 'публічну оферту' }))),
       err, btn,
-      h('div', { class: 'or', text: 'або' }), googleButton(err),
+      h('div', { class: 'or', text: 'або' }), googleButton(err,agree),
       h('div', { class: 'switch' }, 'Вже є акаунт? ', h('button', { type: 'button', text: 'Увійти', onclick: () => { location.hash = '#/login'; } })));
     $app.replaceChildren(topBar(), h('div', { class: 'center' }, form));
   }
@@ -301,6 +318,7 @@
       cons.forEach((t) => kids.push(threadRow(t)));
       if (S.promo) kids.push(promoEl(S.promo));
     } else {
+      if (S.me.role === 'admin' && !NA) kids.push(h('a',{class:'btn ghost block',href:'/doctor-dashboard.html',text:'Керування сайтом і сторінками'}));
       const tabs = S.me.role === 'admin'
         ? [['support', 'Чати з пацієнтами'], ['active', 'Активні консультації'], ['all', 'Усі консультації']]
         : [['active', 'Активні'], ['all', 'Усі']];
@@ -334,6 +352,7 @@
   function promoEl(p) {
     if (p.el) return p.el; // один елемент на весь сеанс — без перезавантаження картинки при оновленні списку
     const go = () => {
+      if (!/^https:\/\//i.test(p.item.url)) return;
       if (NA && NA.openExternal) NA.openExternal(p.item.url);
       else window.open(p.item.url, '_blank', 'noopener');
     };
@@ -379,26 +398,28 @@
     let docs, my;
     try { [docs, my] = await Promise.all([withWake(() => api('GET', '/doctors'), h('div')), withWake(() => api('GET', '/appointments'), h('div'))]); }
     catch (e) { retry(body, e); return; }
-    const pad = (n) => String(n).padStart(2, '0'), today = new Date();
-    const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const today = new Date();
+    const iso = d => new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Kyiv' }).format(d);
     const ua = (d) => d.split('-').reverse().join('.');
     const doc = h('select', {}, docs.doctors.map((d) => h('option', { value: d.login, text: d.name })));
     const date = h('input', { type: 'date', min: iso(today), max: iso(new Date(today.getTime() + 60 * 86400000)), value: iso(today) });
     const slotsBox = h('div', { class: 'slots' });
     const err = h('div', { class: 'err', role: 'alert' });
+    let slotsRequest = 0;
     async function loadSlots() {
+      const current = ++slotsRequest;
       err.textContent = ''; slotsBox.replaceChildren(h('div', { class: 'spin' }));
       try {
         const r = await api('POST', '/appointments/slots', { body: { doctorLogin: doc.value, date: date.value } });
+        if (current !== slotsRequest) return;
         if (!r.weekday) { slotsBox.replaceChildren(h('div', { class: 'muted', text: 'Прийом лише з понеділка по п’ятницю — оберіть інший день.' })); return; }
-        const now = new Date(), nowT = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-        slotsBox.replaceChildren(...r.slots.map((s) => h('button', { class: 'slot', disabled: s.taken || (date.value === iso(now) && s.time <= nowT), title: s.taken ? 'Зайнято' : 'Вільно', onclick: () => bookIt(s.time) }, s.time)));
-      } catch (e) { slotsBox.replaceChildren(); err.textContent = e.message; }
+        slotsBox.replaceChildren(...r.slots.map((s) => h('button', { class: 'slot', disabled: s.taken, title: s.taken ? 'Зайнято' : 'Вільно', onclick: () => bookIt(s.time) }, s.time)));
+      } catch (e) { if (current !== slotsRequest) return; slotsBox.replaceChildren(); err.textContent = e.message; }
     }
     async function bookIt(time) {
       if (!(await ask(`Записатися до ${doc.options[doc.selectedIndex].text} на ${ua(date.value)} о ${time}?`, 'Записатися'))) return;
       try { await api('POST', '/appointments/book', { body: { doctorLogin: doc.value, date: date.value, time } }); toast('Ви записані на прийом.'); renderSection(); }
-      catch (e) { err.textContent = e.message; loadSlots(); }
+      catch (e) { await loadSlots(); err.textContent = e.message; }
     }
     doc.addEventListener('change', loadSlots); date.addEventListener('change', loadSlots);
     const mine = my.appointments.filter((a) => a.status !== 'cancelled').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -410,7 +431,7 @@
       } }, 'Скасувати') : h('span', { class: 'chip closed', text: 'Минув' }))) : [h('div', { class: 'muted', text: 'Записів поки немає.' })];
     body.replaceChildren(h('div', { class: 'wrap' },
       h('h2', { class: 'h', text: 'Запис на прийом' }),
-      h('p', { class: 'muted', text: 'Оберіть лікаря, день і вільну годину (Пн–Пт).' }),
+      h('p', { class: 'muted', text: 'Оберіть фахівця, день і вільну годину. Час київський, понеділок – п’ятниця.' }),
       h('label', { class: 'f' }, 'Лікар', doc), h('label', { class: 'f' }, 'День', date),
       slotsBox, err, h('h2', { class: 'h', text: 'Мої записи' }), ...list));
     if (docs.doctors.length) loadSlots(); else slotsBox.replaceChildren(h('div', { class: 'muted', text: 'Немає доступних лікарів.' }));
@@ -427,13 +448,17 @@
       medicalHistory: h('textarea', { rows: '6', maxlength: '5000', value: p.medicalHistory, placeholder: 'Діагнози, операції, алергії, які ліки приймаєте…' }),
     };
     const err = h('div', { class: 'err', role: 'alert' });
+    const historyConsent = checkbox();
     const save = h('button', { class: 'btn primary', type: 'submit', text: 'Зберегти' });
     const form = h('form', { class: 'card', onsubmit: async (e) => {
-      e.preventDefault(); err.textContent = ''; save.disabled = true;
-      try { await api('POST', '/profile', { body: { fullName: f.fullName.value.trim(), phone: f.phone.value.trim(), birthDate: f.birthDate.value, medicalHistory: f.medicalHistory.value } }); toast('Збережено.'); }
+      e.preventDefault(); err.textContent = '';
+      if (f.medicalHistory.value.trim() && !historyConsent.checked) { err.textContent = 'Підтвердьте згоду на обробку скарг або залиште поле порожнім.'; return; }
+      save.disabled = true;
+      try { await api('POST', '/profile', { body: { fullName: f.fullName.value.trim(), phone: f.phone.value.trim(), birthDate: f.birthDate.value, medicalHistory: f.medicalHistory.value, healthConsent:historyConsent.checked, version } }); historyConsent.checked = false; toast('Збережено.'); }
       catch (ex) { err.textContent = ex.message; } finally { save.disabled = false; }
     } }, h('label', { class: 'f' }, "Прізвище, ім'я, по батькові", f.fullName), h('label', { class: 'f' }, 'Телефон', f.phone),
-      h('label', { class: 'f' }, 'Дата народження', f.birthDate), h('label', { class: 'f' }, 'Історія хвороби, скарги', f.medicalHistory), err, save);
+      h('label', { class: 'f' }, 'Дата народження', f.birthDate), h('label', { class: 'f' }, 'Історія хвороби, скарги', f.medicalHistory),
+      notice('Даю ФОП Герц А. К. згоду на зберігання й обробку моїх даних про здоров’я для підготовки фахівців центру до консультації. Поле скарг необов’язкове.',historyConsent), err, save);
     const ST = { pending_payment: ['Очікує оплати', 'pending_payment'], paid: ['Оплачено', 'active'], completed: ['Завершено', 'closed'] };
     const hist = p.consultations.slice().reverse().map((c) => h('div', { class: 'card hist' },
       h('div', { class: 'row-h' }, h('b', { text: c.createdAt ? fmtDay(Date.parse(c.createdAt)) : 'Консультація' }), h('span', { class: 'chip ' + (ST[c.status] || [, 'closed'])[1], text: (ST[c.status] || [c.status])[0] })),
@@ -441,12 +466,15 @@
       c.notes ? h('div', {}, h('div', { class: 'lbl', text: 'Висновок' }), h('div', { class: 'pre', text: c.notes })) : null,
       c.prescription ? h('div', {}, h('div', { class: 'lbl', text: 'Призначення' }), h('div', { class: 'pre', text: c.prescription })) : null));
     const rv = h('textarea', { rows: '3', maxlength: '1000', placeholder: 'Як вам допомогли в «Надії»?' });
+    const publish = checkbox();
     const rvBtn = h('button', { class: 'btn ghost', type: 'submit', text: 'Надіслати відгук' });
     const review = h('form', { class: 'card', onsubmit: async (e) => {
-      e.preventDefault(); rvBtn.disabled = true;
-      try { await api('POST', '/review', { body: { text: rv.value.trim() } }); rv.value = ''; toast('Дякуємо! Відгук з’явиться на сайті після перевірки.'); }
+      e.preventDefault();
+      if (!publish.checked) { toast('Підтвердьте згоду на публікацію.'); return; }
+      rvBtn.disabled = true;
+      try { await api('POST', '/review', { body: { text: rv.value.trim(), publish:true, version } }); rv.value = ''; publish.checked = false; toast('Дякуємо! Відгук з’явиться на сайті після перевірки.'); }
       catch (ex) { toast(ex.message); } finally { rvBtn.disabled = false; }
-    } }, h('label', { class: 'f' }, 'Відгук про клініку', rv), rvBtn);
+    } }, h('label', { class: 'f' }, 'Відгук про клініку', rv), notice('Дозволяю опублікувати на сайті ім’я з профілю та цей відгук після модерації. Не вказую в тексті діагнозів чи контактів.',publish), rvBtn);
     body.replaceChildren(h('div', { class: 'wrap' }, h('h2', { class: 'h', text: 'Мої дані' }), form,
       p.consultations.length ? h('h2', { class: 'h', text: 'Консультації на сайті' }) : null, ...hist,
       h('h2', { class: 'h', text: 'Відгук' }), review));
@@ -501,35 +529,52 @@
     return c.id;
   }
 
-  async function uploadToDrive(file, token, folder) {
+  async function uploadToDrive(file, token, folder, share) {
     const form = new FormData();
     form.append('metadata', new Blob([JSON.stringify({ name: file.name, parents: [folder] })], { type: 'application/json' }));
     form.append('file', file);
     const r = await driveJson('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink,mimeType', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: form });
     if (!r.id) throw new Error('Не вдалося завантажити «' + file.name + '» на Диск.');
-    try { await fetch(`https://www.googleapis.com/drive/v3/files/${r.id}/permissions?sendNotificationEmail=false`, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'user', emailAddress: DOCTOR_SHARE_EMAIL }) }); } catch {}
-    await api('POST', '/documents', { body: { name: file.name, driveFileId: r.id, webViewLink: r.webViewLink, mimeType: r.mimeType || file.type } });
+    if (!/^[\w-]{10,180}$/.test(r.id)) throw new Error('Не вдалося перевірити файл на Диску.');
+    await api('POST', '/documents', { body: { name: file.name, driveFileId:r.id, mimeType:r.mimeType || file.type, healthConsent:true, shareWith:share ? DOCTOR_SHARE_EMAIL : null, version } });
+    if (share) {
+      const result = await fetch(`https://www.googleapis.com/drive/v3/files/${r.id}/permissions?sendNotificationEmail=false`, {
+        method:'POST', headers:{Authorization:'Bearer ' + token,'Content-Type':'application/json'},
+        body:JSON.stringify({role:'reader', type:'user', emailAddress:DOCTOR_SHARE_EMAIL})
+      });
+      if (!result.ok) throw new Error('Файл додано до картки. Надання доступу не підтверджено. Перевірте дозволи на Диску.');
+    }
   }
 
-  const openLink = (url) => { if (NA && NA.openExternal) NA.openExternal(url); else window.open(url, '_blank', 'noopener'); };
+  const openLink = (url) => { if (!/^https:\/\/(?:drive|docs)\.google\.com\//i.test(url)) { toast('Перевірте посилання на Диск'); return; } if (NA && NA.openExternal) NA.openExternal(url); else window.open(url, '_blank', 'noopener'); };
 
   async function secDocs(body) {
     const p = await loadProfile(body);
     if (!p) return;
     const status = h('div', { class: 'muted', role: 'status', style: 'margin:10px 0' });
-    const input = h('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true, class: 'hidden' });
-    const add = h('button', { class: 'btn primary', onclick: () => input.click() }, h('i', { class: 'fa-brands fa-google-drive' }), 'Додати документ');
+    const fileConsent = checkbox(), allowRead = checkbox();
+    const input = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,application/pdf', multiple: true, class: 'hidden' });
+    const add = h('button', { class: 'btn primary', onclick: () => {
+      if (!fileConsent.checked) { status.textContent = 'Підтвердьте згоду на обробку документа.'; fileConsent.focus(); return; }
+      input.click();
+    } }, h('i', { class: 'fa-brands fa-google-drive' }), 'Додати документ');
     input.addEventListener('change', async () => {
       const files = [...input.files]; input.value = '';
-      if (!files.length) return;
+      if (!files.length || !fileConsent.checked) return;
+      if (files.some(f => !/^image\/(png|jpeg|webp)$|^application\/pdf$/.test(f.type) || f.size > 20*1024*1024)) {
+        status.textContent = 'Виберіть фото JPG, PNG, WebP або PDF до 20 МБ кожен.'; return;
+      }
+      const share = allowRead.checked;
+      if (share && !(await ask(`Надати ${DOCTOR_SHARE_EMAIL} право перегляду вибраних файлів (${files.length})? Відкликати його можна на Google Диску.`, 'Надати доступ'))) return;
       add.disabled = true;
+      fileConsent.checked = allowRead.checked = false;
       try {
         status.textContent = 'Підключаю Гугл Диск…';
         const token = await getDriveToken();
         const folder = await driveFolder(token);
         for (let i = 0; i < files.length; i++) {
           status.textContent = `Завантажую ${i + 1} з ${files.length}: ${files[i].name}…`;
-          await uploadToDrive(files[i], token, folder);
+          await uploadToDrive(files[i], token, folder, share);
         }
         toast('Документи на вашому Гугл Диску й у медкартці.');
         renderSection();
@@ -539,7 +584,9 @@
     const docs = p.documents.slice().reverse();
     body.replaceChildren(h('div', { class: 'wrap' },
       h('h2', { class: 'h', text: 'Медичні документи' }),
-      h('p', { class: 'muted', text: 'Аналізи, виписки, знімки. Файли зберігаються на вашому Гугл Диску (папка «Медичні документи»), лікар отримує лише перегляд.' }),
+      h('p', { class: 'muted', text: 'Аналізи, виписки, знімки. Файли зберігаються на вашому Гугл Диску (папка «Медичні документи»), у картці зберігаються назви й посилання. Перевірте також дозволи самої папки на Диску.' }),
+      notice('Погоджуюся додати документи до свого Google Диска та передати центру їхні назви й посилання для консультації.', fileConsent),
+      notice('Окремо дозволяю перегляд вибраних документів для ' + DOCTOR_SHARE_EMAIL + '. Без цієї згоди сайт не надасть новий доступ. Відкликати його можна на Диску.', allowRead),
       input, add, status,
       ...(docs.length ? docs.map((d) => h('div', { class: 'item doc-row' },
         h('button', { class: 'doc-open', onclick: () => (d.webViewLink ? openLink(d.webViewLink) : toast('Файл на вашому Гугл Диску, папка «Медичні документи».')) },
@@ -651,22 +698,26 @@
 
   // ---------- вхід через Гугл ----------
   async function googleLogin(idToken, $err) {
-    try { saveAuth(await withWake(() => api('POST', '/google', { body: { idToken } }), $err)); location.hash = '#/'; }
+    try { saveAuth(await withWake(() => api('POST', '/google', { body: { idToken, terms:true, version } }), $err)); destination(); }
     catch (e) { $err.textContent = e.message; }
   }
-  function googleButton($err) {
+  function googleButton($err, agree) {
+    const signIn = token => {
+      if (!agree.checked) { $err.textContent = 'Спочатку підтвердьте згоду для входу через Google.'; agree.focus(); return; }
+      googleLogin(token,$err);
+    };
     const box = h('div', { class: 'gbox' });
     if (NA && NA.googleSignIn) {
       if (NA.googleAvailable && !NA.googleAvailable()) return null;
       box.append(h('button', { type: 'button', class: 'btn ghost block', onclick: () => {
         $err.textContent = '';
-        window.__nadiyaGoogle = (t, er) => { window.__nadiyaGoogle = null; if (t) googleLogin(t, $err); else if (er) $err.textContent = er; };
+        window.__nadiyaGoogle = (t, er) => { window.__nadiyaGoogle = null; if (t) signIn(t); else if (er) $err.textContent = er; };
         NA.googleSignIn();
       } }, h('i', { class: 'fa-brands fa-google' }), 'Увійти через Google'));
       return box;
     }
     loadGsi().then(() => {
-      google.accounts.id.initialize({ client_id: GOOGLE_WEB_CLIENT, callback: (r) => googleLogin(r.credential, $err) });
+      google.accounts.id.initialize({ client_id: GOOGLE_WEB_CLIENT, callback: (r) => signIn(r.credential) });
       google.accounts.id.renderButton(box, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'uk', width: 300 });
     }).catch(() => box.remove());
     return box;
@@ -694,16 +745,18 @@
       r.addEventListener('change', () => { pick = doc.login; opts.forEach((o) => o.classList.toggle('on', o === lab)); });
       return lab;
     });
+    const consultConsent = checkbox();
     const complaint = h('textarea', { rows: '6', maxlength: '4000', placeholder: 'Що турбує, як давно, які обстеження вже були, які ліки приймаєте…' });
     const err = h('div', { class: 'err', role: 'alert' });
     const btn = h('button', { class: 'btn primary block', type: 'submit' }, h('i', { class: 'fa-solid fa-credit-card' }), `Перейти до оплати ${d.price} грн`);
     const form = h('form', { onsubmit: async (e) => {
       e.preventDefault(); err.textContent = '';
+      if (!consultConsent.checked) { err.textContent = 'Підтвердьте згоду на обробку скарг для консультації.'; return; }
       if (!pick) { err.textContent = 'Оберіть лікаря.'; return; }
       if (complaint.value.trim().length < 3) { err.textContent = 'Опишіть коротко, що вас турбує.'; return; }
       btn.disabled = true;
       try {
-        const r = await withWake(() => api('POST', '/consultations', { body: { doctorLogin: pick, complaint: complaint.value.trim() } }), err);
+        const r = await withWake(() => api('POST', '/consultations', { body: { doctorLogin: pick, complaint: complaint.value.trim(), healthConsent:true, version } }), err);
         location.href = r.payUrl; // сторінка оплати Монобанку → повернення на #/t/<id>
       } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
     } },
@@ -711,6 +764,8 @@
       d.doctors.length ? h('div', { class: 'doc-pick', role: 'radiogroup' }, opts) : h('div', { class: 'empty-note', text: 'Зараз немає доступних лікарів.' }),
       h('div', { class: 'section', style: 'padding-left:0', text: '2. Опишіть проблему' }),
       h('label', { class: 'f' }, 'Цей опис стане першим повідомленням — лікар побачить його після оплати', complaint),
+      notice('Даю ФОП Герц А. К. згоду на збереження скарг із моменту створення замовлення та їх обробку для консультації обраним фахівцем.',consultConsent),
+      offer(),
       h('div', { class: 'price' }, h('div', {}, h('div', { text: 'Консультація' }), h('div', { class: 'muted', text: `${d.hours} години листування з лікарем, висновок і призначення` })), h('b', { text: `${d.price} грн` })),
       err, btn,
       h('p', { class: 'muted', style: 'text-align:center', text: 'Оплата через Монобанк. Після оплати лікар отримає сповіщення.' }));
@@ -1004,6 +1059,7 @@
     const hash = location.hash || '#/';
     if (!S.token || !S.me) {
       stopTimers(); $listPane = null;
+      if (hash === '#/book') sessionStorage.setItem('nadiya_booking','1');
       return hash === '#/register' ? viewRegister() : viewLogin();
     }
     if (hash === '#/login' || hash === '#/register') { location.hash = '#/'; return; }

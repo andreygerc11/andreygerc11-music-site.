@@ -1,0 +1,83 @@
+html { scroll-padding-top: 94px; }
+html:not(.motion-ready) [data-aos] { opacity: 1 !important; transform: none !important; pointer-events: auto !important; }
+:focus-visible { outline: 3px solid #f3c568 !important; outline-offset: 4px; }
+.skip-content { position: fixed; top: 8px; left: 8px; z-index: 10005; background: white; color: #101917; padding: 12px 22px; transform: translateY(-150%); }
+.skip-content:focus { transform: none; }
+.center-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 22px; margin: 24px auto 0; }
+.center-links a, .center-link { color: #62e4be; font-size: .94rem; font-weight: 700; text-underline-offset: 4px; }
+.center-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.center-links a:first-child { padding: 10px 22px; border-radius: 30px; background: #38d4a6; color: #04140f; text-decoration: none; }
+.center-links a:hover { color: #fff; }
+.center-links a:first-child:hover { background: #acffe5; color: #04140f; }
+.center-links + p { margin-top: 12px; }
+.center-secondary { --accent: #36d4a7; --text-muted: #bbc5c3; }
+.center-secondary .auth-btn-nav:hover, .center-secondary .tab-btn.active, .center-secondary .tab-btn:hover, #contactSubmit { color: #04140f !important; background: var(--accent); }
+.center-secondary .btn-home, .center-secondary .auth-btn-nav { white-space: nowrap; }
+.center-secondary .post-card, .rehab-grid .rehab-post, .news-grid .news-card, .contact-grid .contact-card, .contact-item > div, .info-item > div { min-width: 0; overflow-wrap: anywhere; }
+.post-text-wrapper.expanded, .rehab-text-wrapper.expanded { max-height: none; }
+.rehab-grid .rehab-post:target { border-color: var(--med-accent); }
+.rehab-grid, .team-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr)); }
+.team-grid .team-card { padding: 36px 26px; }
+.hero { min-height: clamp(620px, 88svh, 900px); align-items: center; padding-bottom: 55px; }
+.hero .hero-bg { filter: saturate(.68) contrast(1.03); }
+.hero .hero-overlay { background: linear-gradient(90deg,rgba(4,17,16,.95),rgba(4,17,16,.58) 48%,rgba(4,17,16,.1)),linear-gradient(0deg,#0a0a0b,transparent 36%); }
+.hero .hero-eyebrow { letter-spacing: 2px; line-height: 1.65; color: #69efc7; }
+.hero .hero-actions { align-items: center; max-width: 610px; }
+.hero-actions .btn-app-dl { padding: 10px 0; border: 0; font-size: .78rem; text-transform: none; letter-spacing: .2px; }
+.hero-actions .btn-app-dl:hover { background: transparent; color: #69efc7; }
+.about-stats .lbl { display: block; color: #c2c9c6; }
+.booking-banner { align-items: start; }
+.booking-banner > div:first-child { flex: 1 1 410px; }
+.booking-banner p { color: #12382f; line-height: 1.7; }
+.booking-banner p + p { margin-top: 14px; font-size: .9rem; }
+.booking-banner a:not(.btn-dark-cta) { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+.booking-actions { display: grid; gap: 14px; text-align: center; }
+.booking-actions .btn-dark-cta { justify-content: center; padding: 14px 22px; text-transform: none; font-size: 1rem; white-space: normal; }
+.booking-actions .btn-dark-cta + .btn-dark-cta { background: transparent; color: #04140f; box-shadow: inset 0 0 0 1px #04140f; }
+.booking-actions .btn-dark-cta + .btn-dark-cta:hover { background: #a8f5de; }
+.map-box .map-placeholder { min-height: 250px; gap: 18px; text-align: center; padding: 24px; }
+#contactForm { gap: 10px; }
+#contactForm > label { font-weight: 600; font-size: .94rem; }
+#contactForm input, #contactForm textarea { font: inherit; margin-bottom: 6px; min-width: 0; }
+#contactForm .contact-note, #contactForm .contact-consent { font-size: .88rem; color: #c7d4d1; line-height: 1.6; }
+.contact-consent { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; }
+.contact-consent input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+#contactSubmit:hover { background: #8af3d5; }
+#contactSubmit:disabled { opacity: .65; cursor: progress; }
+#navLinks { height: 100dvh; }
+#navLinks:not(.open) { visibility: hidden; }
+#navToggle, #navClose { min-height: 44px; min-width: 44px; }
+#introSkip { position: absolute; right: 6%; bottom: 10%; z-index: 6; background: #101916e6; color: white; border: 1px solid #b1cbc2; padding: 12px 20px; font: inherit; border-radius: 40px; cursor: pointer; }
+@media (max-width: 700px) {
+    .center-secondary .nav-links, .center-secondary .nav-actions { gap: 8px; }
+    .center-secondary .btn-home, .center-secondary .auth-btn-nav { padding: 8px; font-size: .76rem; letter-spacing: normal; }
+    .center-secondary .nav-container, .center-secondary header, .center-secondary .site-nav { padding-inline: 12px; }
+    .center-secondary .logo { font-size: 1.1rem; }
+    .center-secondary .contact-card, .center-secondary .post-content { padding: 22px 18px; }
+    .hero { min-height: 650px; padding: 132px 22px 56px; }
+    .hero .hero-overlay { background: linear-gradient(0deg,#0a0a0b 0%,rgba(4,17,16,.76) 66%,rgba(4,17,16,.35)); }
+    .hero .hero-actions { gap: 10px; display: grid; }
+    .hero-actions a { justify-content: center; text-align: center; padding: 15px 16px; }
+    .hero p { margin-bottom: 24px; font-size: 1.03rem; }
+    .about-stats > div { display: flex; align-items: center; gap: 18px; }
+    .team-grid { grid-template-columns: 1fr; }
+    .booking-banner { padding: 32px 20px; }
+    .booking-actions { width: 100%; }
+}
+@media (max-width: 420px) {
+    .nav-left .nav-hertz, .center-secondary .btn-home i, .center-secondary .auth-btn-nav i { display: none; }
+    .center-secondary .nav-container, .center-secondary header, .center-secondary .site-nav { gap: 3px; }
+    .center-secondary .nav-actions, .center-secondary .nav-links { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto !important; }
+    *, *::before, *::after { transition-duration: 0s !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    #introOverlay { display: none; }
+}
+
+#navToggle .menu-mark, #navClose span { font: 22px/1 system-ui; }
+#introOverlay[hidden] { display:none!important }
+@media(max-width:480px){
+  .hero .hero-inner { min-width:0;max-width:100% }
+  .hero .hero-actions a { white-space:normal }
+}
