@@ -14,7 +14,7 @@ header b{letter-spacing:.2em;font-size:14px;color:#22d3ee}
 #art{width:min(210px,56vw);aspect-ratio:1;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;font-size:74px;color:#07080c;background:conic-gradient(from 0deg,#22d3ee,#a855f7,#22d3ee)}
 body.on #art{animation:s 9s linear infinite}
 @keyframes s{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){body.on #art{animation:none}}
+@media(prefers-reduced-motion:reduce){body.on #art,#join{animation:none}}
 #nt{font-size:20px;font-weight:700;overflow-wrap:anywhere}
 #na{color:#8a93a6;min-height:1.45em;overflow-wrap:anywhere}
 #pg{height:6px;border-radius:3px;background:#ffffff14;margin:16px 0 6px;overflow:hidden}
@@ -23,7 +23,8 @@ body.on #art{animation:s 9s linear infinite}
 #st{font-size:14px;color:#22d3ee;min-height:1.45em;text-align:center}
 button{font:inherit;color:#e9edf5;background:#ffffff14;border:0;border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
-#join{background:linear-gradient(135deg,#22d3ee,#a855f7);color:#07080c;font-weight:700;font-size:18px;min-height:58px;width:100%}
+@keyframes p{0%{box-shadow:0 0 0 0 #22d3ee99}100%{box-shadow:0 0 0 20px #22d3ee00}}
+#join{animation:p 1.4s ease-out infinite;background:linear-gradient(135deg,#22d3ee,#a855f7);color:#07080c;font-weight:700;font-size:18px;min-height:58px;width:100%}
 .row{display:flex;align-items:center;gap:10px;font-size:14px;color:#aab2c4}
 .row span{flex:1}.row b{min-width:64px;text-align:center;color:#e9edf5;font-variant-numeric:tabular-nums}
 .row button{width:46px;padding:0;font-size:20px}
@@ -51,8 +52,8 @@ footer small{display:block;color:#8a93a6}
 (function(){
 'use strict';
 var $=function(i){return document.getElementById(i)},uk=!/^(?!uk|ru|be)[a-z]{2}/i.test(navigator.language||'uk');
-var L=uk?{share:'Поділитися ефіром',copied:'Посилання скопійовано',join:'▶ Слухати ефір',find:'Під’єднуюся…',link:'Шукаю найближчого слухача…',buf:'Завантажую трек…',on:'● Синхронно з ведучим',pause:'Ведучий поставив паузу',wait:'Очікуємо ведучого…',outside:'Ведучий слухає трек поза ефіром',end:'Ефір завершено',bad:'Посилання неповне. Попросіть нове.',ban:'Ефір недоступний у вашій країні.',full:'Усі місця зайнято. Пробую ще раз…',off:'Немає зв’язку. Під’єднуюся знову…',hard:'Не вдається з’єднатися напряму. Спробуйте Wi‑Fi замість мобільного інтернету або навпаки.',old:'Цей браузер застарий для ефіру. Оновіть його або відкрийте посилання в Chrome.',cnt:'Слухачів: ',trim:'Якщо звук запізнюється, натисніть +',ms:'мс',help:'Допомагати передавати ефір іншим (витрачає інтернет)',ad:'Hertz Creative Studio Pro',ad2:'Безкоштовний плеєр для Windows. Проводьте свій ефір',less:'Звук раніше',more:'Звук пізніше'}
-:{share:'Share the broadcast',copied:'Link copied',join:'▶ Listen',find:'Connecting…',link:'Looking for the nearest listener…',buf:'Loading the track…',on:'● In sync with the host',pause:'The host paused',wait:'Waiting for the host…',outside:'The host is playing a track outside the broadcast',end:'The broadcast has ended',bad:'The link is incomplete. Ask for a new one.',ban:'The broadcast is not available in your country.',full:'All places are taken. Trying again…',off:'No connection. Reconnecting…',hard:'Cannot connect directly. Try Wi‑Fi instead of mobile data, or the other way round.',old:'This browser is too old. Update it or open the link in Chrome.',cnt:'Listeners: ',trim:'If the sound is late, tap +',ms:'ms',help:'Help pass the broadcast to others (uses data)',ad:'Hertz Creative Studio Pro',ad2:'Free player for Windows. Run your own broadcast',less:'Sound later',more:'Sound earlier'};
+var L=uk?{tap:'Натисніть «Слухати ефір», щоб почути звук',share:'Поділитися ефіром',copied:'Посилання скопійовано',join:'▶ Слухати ефір',find:'Під’єднуюся…',link:'Шукаю найближчого слухача…',buf:'Завантажую трек…',on:'● Синхронно з ведучим',pause:'Ведучий поставив паузу',wait:'Очікуємо ведучого…',outside:'Ведучий слухає трек поза ефіром',end:'Ефір завершено',bad:'Посилання неповне. Попросіть нове.',ban:'Ефір недоступний у вашій країні.',full:'Усі місця зайнято. Пробую ще раз…',off:'Немає зв’язку. Під’єднуюся знову…',hard:'Не вдається з’єднатися напряму. Спробуйте Wi‑Fi замість мобільного інтернету або навпаки.',old:'Цей браузер застарий для ефіру. Оновіть його або відкрийте посилання в Chrome.',cnt:'Слухачів: ',trim:'Якщо звук запізнюється, натисніть +',ms:'мс',help:'Допомагати передавати ефір іншим (витрачає інтернет)',ad:'Hertz Creative Studio Pro',ad2:'Безкоштовний плеєр для Windows. Проводьте свій ефір',less:'Звук раніше',more:'Звук пізніше'}
+:{tap:'Tap “Listen” to hear the sound',share:'Share the broadcast',copied:'Link copied',join:'▶ Listen',find:'Connecting…',link:'Looking for the nearest listener…',buf:'Loading the track…',on:'● In sync with the host',pause:'The host paused',wait:'Waiting for the host…',outside:'The host is playing a track outside the broadcast',end:'The broadcast has ended',bad:'The link is incomplete. Ask for a new one.',ban:'The broadcast is not available in your country.',full:'All places are taken. Trying again…',off:'No connection. Reconnecting…',hard:'Cannot connect directly. Try Wi‑Fi instead of mobile data, or the other way round.',old:'This browser is too old. Update it or open the link in Chrome.',cnt:'Listeners: ',trim:'If the sound is late, tap +',ms:'ms',help:'Help pass the broadcast to others (uses data)',ad:'Hertz Creative Studio Pro',ad2:'Free player for Windows. Run your own broadcast',less:'Sound later',more:'Sound earlier'};
 document.documentElement.lang=uk?'uk':'en';
 var local=/^(127\.0\.0\.1|localhost)$/.test(location.hostname),test=local?new URLSearchParams(location.search):new URLSearchParams();
 var API=(test.get('s')||'https://family-radar-server.onrender.com')+'/api/v1/efir/',ROOM=location.hash.slice(1),PIECE=16376,HIGH=524288,PIPE=8;
@@ -71,7 +72,7 @@ function ping(n){if(n<=0||ended)return;var a=performance.now();fetch(API+'time',
 function paint(){
  var t=state&&state.id?info(state.id):null,s=L[net]||'';
  if(ended)s=net==='ban'||net==='bad'||net==='old'?L[net]:L.end;
- else if(net==='ok'){if(!state)s=L.wait;else if(!state.id)s=L.outside;else if(!state.playing)s=L.pause;else if(!joined)s='';else s=au.readyState<3||au.paused||!cur||cur.id!==state.id?L.buf:L.on}
+ else if(net==='ok'){if(!state)s=L.wait;else if(!state.id)s=L.outside;else if(!state.playing)s=L.pause;else if(!joined)s=L.tap;else s=au.readyState<3||au.paused||!cur||cur.id!==state.id?L.buf:L.on}
  $('st').textContent=s;$('nt').textContent=t?t.title:'';$('na').textContent=t?t.artist:'';
  $('join').hidden=joined||ended;$('shr').hidden=ended;$('opt').hidden=!joined||ended;
  document.body.classList.toggle('on',joined&&!ended&&!au.paused&&au.readyState>2);
@@ -102,9 +103,10 @@ function want(id,i){
  })
 }
 function caps(){
- var s=state&&store[state.id],ready=!!(s&&s.blocks[0]&&(s.have>=Math.min(6,s.blocks.length))),relay=$('hp').checked?(/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)?2:4):0,k=relay+'|'+ready;
- if(test.has('relay'))relay=+test.get('relay'),k=relay+'|'+ready;
- if(k!==sentCaps&&me){sentCaps=k;post('caps',{relay:relay,ready:ready})}
+ var s=state&&store[state.id],ready=!!(s&&s.blocks[0]&&(s.have>=Math.min(6,s.blocks.length))),relay=$('hp').checked?(/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)?2:4):0,k;
+ if(test.has('relay'))relay=+test.get('relay');
+ k=relay+'|'+ready+'|'+joined;
+ if(k!==sentCaps&&me){sentCaps=k;post('caps',{relay:relay,ready:ready,on:joined})}
 }
 
 function plan(){
@@ -299,7 +301,8 @@ showTrim();$('tm').onclick=function(){setTrim(-.05)};$('tp').onclick=function(){
 var cn=navigator.connection,mob=/Mobi|Android|iPhone|iPad/.test(navigator.userAgent);
 $('hp').checked=mob?!!(cn&&cn.type==='wifi'&&!cn.saveData):!(cn&&cn.saveData);
 $('hp').onchange=function(){caps()};if(cn&&cn.addEventListener)cn.addEventListener('change',function(){if(mob&&cn.type==='cellular'){$('hp').checked=false;caps()}});
-$('join').onclick=function(){joined=true;if('mediaSession' in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:L.on.slice(2),artist:'Hertz Creative Studio Pro'})}catch(e){}au.play().catch(noop);apply(true);paint()};
+$('art').onclick=function(){if(!joined&&!ended)$('join').click()};
+$('join').onclick=function(){joined=true;caps();if('mediaSession' in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:L.on.slice(2),artist:'Hertz Creative Studio Pro'})}catch(e){}au.play().catch(noop);apply(true);paint()};
 au.addEventListener('loadedmetadata',function(){apply(true)});au.addEventListener('canplay',function(){apply(true)});['playing','pause','waiting'].forEach(function(n){au.addEventListener(n,paint)});
 if(!/^[A-Za-z0-9_-]{22}$/.test(ROOM))stop('bad');
 else if(!window.RTCPeerConnection||!window.EventSource||!crypto.subtle||!window.Blob)stop('old');
