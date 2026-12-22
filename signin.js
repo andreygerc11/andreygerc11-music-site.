@@ -29,7 +29,7 @@
   link.target = '_blank';
   link.rel = 'noopener';
   link.textContent = tr('політику конфіденційності', 'privacy policy');
-  $('consent').append(tr('Погоджуюся передати ім’я та пошту з облікового запису й код пристрою Андрію Герцу для реєстрації та підтримки. Прочитано ', 'I agree to share my account name, email and device ID with Andrii Herts for registration and support. I have read the '), link, '.');
+  $('consent').append(tr('Погоджуюся передати ім’я та пошту з облікового запису й код пристрою Hertz Electronics для реєстрації та підтримки. Прочитано ', 'I agree to share my account name, email and device ID with Hertz Electronics for registration and support. I have read the '), link, '.');
   $('agree').onchange = () => { $('buttons').inert = !$('agree').checked; };
   $('mstext').textContent = tr('Продовжити з Microsoft', 'Continue with Microsoft');
   let busy = false;
