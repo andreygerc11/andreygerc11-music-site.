@@ -35,10 +35,10 @@
   }
  },
  "torrent": {
-  "code": 271,
-  "name": "2.7.1",
-  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/torent-2.7.1/Torent-Vstanovlennia.exe",
-  "notes": "Нова реклама Hertz Creative Studio Pro у безкоштовній версії. Звук за бажанням. Преміум вимикає відеорекламу й відкриває бібліотеку, нотатки та пошук дублікатів. Для реєстрації потрібні ПІБ, телефон і пошта.",
+  "code": 272,
+  "name": "2.7.2",
+  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/torent-2.7.2/Torent-Vstanovlennia.exe",
+  "notes": "Повернено оплату карткою через Монобанк — 175 ₴ на місяць до 2 комп’ютерів. Безкоштовна версія — з рекламою, Pro її прибирає.",
   "builds": {
    "2.2.0": "d0f03e2a21b32d30a86cf494a54ee2113623c052a45e5b5e4c744e39ff143b81",
    "2.2.1": "41716599ccb94bf0725a12e8b30bdd2ca4f1a622c5cfa2e8b31c00a18d162952",
@@ -52,9 +52,10 @@
    "2.6.1": "b195e7f8ff33a084114459d10a988bbbd617d6a876e39f729b5a605a5278520d",
    "2.6.2": "84e377096db08202cb8708a2a6760fd79eb723679ddbf845201460e6e0f1220d",
    "2.7.0": "c270294e967610b7fb319b9faffd99b824361138d166dcaf1a63ea5e2006de25",
-   "2.7.1": "8704df77e51b74e9a6096a02b5379f84bedf7dd65eb0a36cc61997edaf418c89"
+   "2.7.1": "8704df77e51b74e9a6096a02b5379f84bedf7dd65eb0a36cc61997edaf418c89",
+   "2.7.2": "a82756023eb49153f791746630596df6d1e7a960a0e8ad8225f3e90768d68819"
   },
-  "sha256": "a9b6b380b3ef52320945614884b86d2c74e32883ee13ab7ae5f093cededcdac2"
+  "sha256": "23a76cdddc3271d329acf876ded736532c78447255ecbb25492f2fa5fa843ac3"
  },
  "nadiya": {
   "code": 4,
