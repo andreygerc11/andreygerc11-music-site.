@@ -103,7 +103,8 @@ footer a{color:var(--muted)}
         <div class="hide" id="keybox" style="margin-top:8px"><label class="t" for="key" data-t="keyl"></label><input type="text" id="key" autocomplete="off" placeholder="TR-XXXX-XXXX-XXXX" maxlength="40"></div>
       </div>
       <div class="plans hide" id="plans"><button type="button" id="pl-m"></button><button type="button" id="pl-y"></button></div>
-      <div><label class="t" for="email" data-t="mail"></label><input type="email" id="email" autocomplete="email" maxlength="160"></div>
+      <div class="note hide" id="who"><span id="who-text"></span> <button type="button" class="btn" id="who-off"></button><p id="who-tg" style="margin:8px 0 0"><a class="btn" href="https://t.me/nadiya_apps_bot?start=phone" target="_blank" rel="noopener" id="who-link"></a></p></div>
+      <div id="mailbox"><label class="t" for="email" data-t="mail"></label><input type="email" id="email" autocomplete="email" maxlength="160" required></div>
       <label class="check"><input type="checkbox" id="agree"><span data-t="agree"></span></label>
       <div class="err" id="err"></div>
       <button class="pay" id="pay" type="button"></button>
@@ -141,9 +142,9 @@ var T={
   about:'Hertz Electronics — студія з України. Робимо застосунки для Андроїда й комп’ютера, сайти й автоматизацію: захист від глушіння GPS, сімейний радар з месенджером, ВПН з блокуванням реклами, повідомлення за розкладом, торент-клієнт, аудіоредактор з плеєром. Підписка прибирає рекламу й відкриває всі функції.',
   c1:'💙💛 Зроблено в Україні',c2:'🔑 Ключ одразу після оплати',c3:'💳 Картки будь-якої країни',c4:'↩️ Повернення 14 днів',
   choose:'1. Оберіть застосунок',per:'за 30 днів',py:'за рік',pm:'Місяць',pyb:'Рік — 2 місяці в подарунок',dev:'Пристроїв на один ключ: до ',
-  g1:'Ключ підписки на 30 днів',g2:'Без реклами й з усіма функціями',g3:'Ключ — одразу на цій сторінці',
+  g1:'Ключ підписки на 30 днів',g2:'Без реклами й з усіма функціями',g3:'Ключ — одразу на цій сторінці й на пошту',
   tgnote:'Ви прийшли з Телеграм-бота: ключ також прийде вам у бот.',has:'У мене вже є ключ — продовжити його на 30 днів',keyl:'Ваш ключ',
-  mail:'Пошта (необов’язково — щоб ми могли допомогти з ключем)',agree:'Погоджуюся з <a href="public_offer.html" target="_blank" rel="noopener">публічною офертою</a> (умови оплати й повернення)',
+  mail:'Електронна пошта * — на неї надійде ключ',mq:'Ключ також надійде на вашу пошту.',ms:'Ключ надіслано на вашу пошту. Якщо листа немає, перевірте «Спам».',agree:'Погоджуюся з <a href="public_offer.html" target="_blank" rel="noopener">публічною офертою</a> (умови оплати й повернення)',
   pay:'Оплатити ',methods:'Visa · Mastercard · Apple Pay · Google Pay — безпечна оплата через Монобанк. Оплата в гривнях; банк іноземної картки конвертує сам.',
   e_agree:'Поставте позначку, що погоджуєтеся з офертою.',e_email:'Перевірте пошту.',e_key:'Ключ не знайдено або він від іншого застосунку.',e_many:'Забагато спроб. Зачекайте хвилину.',e_net:'Немає зв’язку із сервером оплати. Спробуйте ще раз за хвилину.',e_ban:'Оплата для цього пристрою недоступна. Напишіть нам у Телеграм-бот.',
   wait:'Чекаємо підтвердження оплати від банку…',wait2:'Зазвичай це кілька секунд. Не закривайте сторінку.',
@@ -161,9 +162,9 @@ var T={
   about:'Hertz Electronics is a studio from Ukraine. We build Android and Windows apps, websites and automation: GPS anti-jamming, a family radar with a messenger, a VPN with ad blocking, scheduled messages, a torrent client and an audio editor with a player. A subscription removes ads and unlocks every feature.',
   c1:'💙💛 Made in Ukraine',c2:'🔑 Key right after payment',c3:'💳 Cards from any country',c4:'↩️ 14-day refund',
   choose:'1. Choose an app',per:'for 30 days',py:'per year',pm:'Month',pyb:'Year — 2 months free',dev:'Devices per key: up to ',
-  g1:'30-day subscription key',g2:'No ads, all features unlocked',g3:'The key appears on this page instantly',
+  g1:'30-day subscription key',g2:'No ads, all features unlocked',g3:'The key appears on this page and is sent by email',
   tgnote:'You came from our Telegram bot: the key will also be sent to you there.',has:'I already have a key — extend it by 30 days',keyl:'Your key',
-  mail:'Email (optional — so we can help with your key)',agree:'I agree to the <a href="public_offer.html" target="_blank" rel="noopener">public offer</a> (payment and refund terms, in Ukrainian)',
+  mail:'Email * — we will send the key here',mq:'The key will also be sent to your email.',ms:'The key has been sent to your email. If you cannot find it, check Spam.',agree:'I agree to the <a href="public_offer.html" target="_blank" rel="noopener">public offer</a> (payment and refund terms, in Ukrainian)',
   pay:'Pay ',methods:'Visa · Mastercard · Apple Pay · Google Pay — secure payment via monobank. You pay in Ukrainian hryvnia (UAH); your bank converts it automatically.',
   e_agree:'Please confirm that you agree to the terms.',e_email:'Please check your email address.',e_key:'Key not found or it belongs to another app.',e_many:'Too many attempts. Please wait a minute.',e_net:'Cannot reach the payment server. Please try again in a minute.',e_ban:'Payment is not available for this device. Please message our Telegram bot.',
   wait:'Waiting for the bank to confirm your payment…',wait2:'This usually takes a few seconds. Please keep this page open.',
@@ -190,6 +191,18 @@ var t=function(k){return T[lang][k]||''};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function fmtDate(ms){return new Date(ms).toLocaleDateString(lang==='uk'?'uk-UA':'en-GB',{day:'numeric',month:'long',year:'numeric'})}
 var last=null,tries=0;
+var ticket=(/[#&]r=([0-9a-f]{48})(?:&|$)/.exec(location.hash)||[])[1]||'',buyer=null;
+if(ticket)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+function whoView(){
+ var on=!!buyer&&buyer.product===cur&&!orderId;
+ $('who').classList.toggle('hide',!on);$('mailbox').classList.toggle('hide',on);
+ if(!on)return false;
+ $('who-text').textContent=either('Ключ надійде на пошту з реєстрації: ','The key will be sent to your registered email: ')+buyer.email+(buyer.telegram?either(' і у ваш Телеграм.',' and to your Telegram.'):'.');
+ $('who-off').textContent=either('Інша пошта','Use another email');
+ $('who-tg').classList.toggle('hide',!buyer.phone||buyer.telegram);
+ $('who-link').textContent=either('Отримувати ключ і в Телеграмі','Also get the key in Telegram');
+ return true;
+}
 var pairing='',paired=false,pairTimer=0,pairEnd=0;
 function either(uk,en){return lang==='uk'?uk:en}
 function pairView(){
@@ -247,12 +260,13 @@ function render(){
  document.querySelectorAll('a[href="public_offer.html"],a[href="legal/audio-oferta.html"]').forEach(function(x){x.setAttribute('href',cur==='audio'?'legal/audio-oferta.html':'public_offer.html')});
  $('email').placeholder=lang==='uk'?'ім’я@приклад.ua':'name@example.com';
  $('tgnote').classList.toggle('hide',!token);
- pairView();
+ pairView();whoView();
  $('key').placeholder=cur==='audio'?'AU-XXXX-XXXX-XXXX':'XXXX-XXXX-XXXX';
  if(a.year)document.querySelector('[data-t="has"]').textContent=either('Продовжити мій ключ на '+(yr?'365':'30')+' днів','Extend my key by '+(yr?'365':'30')+' days');
  $('keybox').classList.toggle('hide',!$('has').checked);
  if(orderId)drawOrder(last);
 }
+$('who-off').onclick=function(){buyer=null;whoView();$('email').focus()};
 $('l-uk').onclick=function(){lang='uk';render()};
 $('l-en').onclick=function(){lang='en';render()};
 $('pl-m').onclick=function(){plan='month';$('agree').checked=false;render()};
@@ -264,8 +278,10 @@ $('pay').onclick=function(){
  if(cur==='audio'&&pairing&&(!paired||Date.now()>=pairEnd)){
   $('err').textContent=either('Завершіть підключення Telegram або натисніть «Від’єднати».','Finish linking Telegram or disconnect it.');return
  }
+ var mine=!!buyer&&buyer.product===cur;
+ if(!mine&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('email').value.trim())){$('err').textContent=t('e_email');$('email').focus();return}
  if($('has').checked&&!$('key').value.trim()){$('err').textContent=t('e_key');return}
- var body={product:cur,email:$('email').value.trim(),t:cur==='audio'&&pairing?pairing:token};
+ var body={product:cur,lang:lang,email:mine?'':$('email').value.trim(),r:mine||ticket?ticket:'',t:cur==='audio'&&pairing?pairing:token};
  if(plan==='year'&&P[cur].year)body.plan='year';
  if($('has').checked&&$('key').value.trim())body.key=$('key').value.trim();
  $('pay').disabled=true;
@@ -274,6 +290,7 @@ $('pay').onclick=function(){
   .then(function(r){
    if(r.ok&&r.pageUrl&&/^https:\/\//.test(r.pageUrl)){if(cur==='audio')unlink();location.href=r.pageUrl;return}
    $('pay').disabled=false;
+   if(mine&&r.error==='bad_email'){buyer=null;whoView();$('err').textContent=either('Вкажіть пошту для ключа.','Enter an email for the key.');$('email').focus();return}
    if(r.error==='expired_link'){unlink();$('err').textContent=either('Термін прив’язки минув. Підключіть Telegram повторно.','Link expired. Reconnect Telegram.');return}
    if(r.error==='wrong_account'){$('err').textContent=either('Ключ не належить цьому чату. Від’єднайте Telegram або перевірте ключ.','This key does not belong to this chat. Disconnect Telegram or check your key.');return}
    if(r.error==='unavailable'){$('err').textContent=either('Оплата тимчасово недоступна. Рахунок не створено.','Payment unavailable. No invoice created.');return}
@@ -294,6 +311,7 @@ function drawOrder(o){
   var h='<p class="ok" style="font-size:20px"><b>✅ '+t('okh')+'</b></p><div class="os">'+esc(a[lang])+'</div><div class="key" id="kv">'+esc(o.key)+'</div>';
   h+='<div class="row"><button class="btn acc" id="cp" type="button">'+t('copy')+'</button></div>';
   h+='<p>'+(o.renewed?t('renewed')+' ':'')+t('until')+'<b>'+fmtDate(o.validUntil)+'</b> · '+t('devs')+o.maxDevices+'</p>';
+  if(o.mail==='sent'||o.mail==='queued')h+='<p>✉ '+t(o.mail==='sent'?'ms':'mq')+'</p>';
   h+='<ol class="steps"><li>'+t('s1')+'</li><li>'+t('s2')+'</li><li>'+t('s3')+'</li></ol>';
   h+='<div class="row" style="margin-top:16px"><a class="btn" id="dl" href="apps.html">'+t('dl')+'</a>'+(o.telegram?'':'<a class="btn" href="'+BOT+'?start=k_'+orderId+'" target="_blank" rel="noopener">'+t('keep')+'</a>')+'<a class="btn" href="buy.html'+(lang==='en'?'?lang=en':'')+'">'+t('again')+'</a></div>';
   box.innerHTML=h;
@@ -315,6 +333,7 @@ function poll(){
 }
 if(orderId){$('shop').classList.add('hide');$('order').classList.remove('hide');drawOrder(null);poll()}
 render();
+if(ticket&&!orderId)fetch(API+'/api/v1/buyer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:ticket})}).then(function(r){return r.json()}).then(function(r){if(r.ok){buyer=r;whoView()}else ticket=''}).catch(function(){ticket=''});
 })();
 </script>
 <script src="/t.js" defer></script>
