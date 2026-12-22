@@ -497,8 +497,8 @@
 
 <header class="hero">
     <!-- Інтро-заставка в межах банера: ролик бігунів → логотип → банер. Грає при кожному завантаженні. -->
-    <div id="introOverlay" hidden><button type="button" id="introSkip">Пропустити заставку</button>
-        <video class="intro-video" id="introVideo" data-src="run2.mp4" muted playsinline preload="none"></video>
+    <div id="introOverlay">
+        <video class="intro-video" id="introVideo" src="run2.mp4" muted autoplay playsinline preload="auto"></video>
         <div class="intro-vignette"></div>
         <div class="intro-glow"></div>
         <div class="intro-center">
@@ -513,16 +513,8 @@
     (function () {
         var overlay = document.getElementById('introOverlay');
         if (!overlay) return;
-        if (location.hash || matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) { overlay.remove(); return; }
-        try {
-            if (sessionStorage.getItem('hz_intro')) { overlay.remove(); return; }
-            sessionStorage.setItem('hz_intro','1');
-        } catch { overlay.remove(); return; }
-        overlay.hidden = false;
         var video = document.getElementById('introVideo');
-        video.src = video.dataset.src;
-        document.getElementById('introSkip').onclick = () => { clearTimeout(t1); clearTimeout(t2); overlay.remove(); };
-        var MORPH_AT = 1400, LOGO_HOLD = 0;
+        var MORPH_AT = 3400, LOGO_HOLD = 5000;
         var t1, t2, done = false;
 
         function toLogo() { overlay.classList.add('to-logo'); t2 = setTimeout(finish, LOGO_HOLD + 1100); }
@@ -532,9 +524,10 @@
             setTimeout(function () { if (overlay) overlay.remove(); }, 1100);
         }
 
-        try { video.play().catch(() => overlay.remove()); } catch (e) {}
-        t1 = setTimeout(toLogo, MORPH_AT);
+        t1 = setTimeout(toLogo, 8000);
+        video.addEventListener('playing', function () { clearTimeout(t1); t1 = setTimeout(toLogo, MORPH_AT); }, { once: true });
         video.addEventListener('error', function () { clearTimeout(t1); toLogo(); });
+        try { video.play().catch(function () {}); } catch (e) {}
     })();
     </script>
     <img src="article_rehab.png" alt="Реабілітаційний центр Надія" class="hero-bg" data-cms-img="hero.bg">
