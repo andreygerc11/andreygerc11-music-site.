@@ -233,7 +233,7 @@ function jump(){
  au.currentTime=t;lastJump=performance.now();buf=[];adj=false;setRate(state.rate)
 }
 function apply(kick){
- if(!joined||!state||off===null)return;
+ if(ended||!joined||!state||off===null)return;
  if(!state.id){au.pause();paint();return}
  setup();if(!cur||cur.id!==state.id){if(cur&&!au.paused)au.pause();paint();return}
  if(base!==state.rate){base=state.rate;buf=[];setRate(base)}
@@ -247,6 +247,7 @@ function apply(kick){
  paint()
 }
 function tick(){
+ if(ended){if(!au.paused)au.pause();return}
  if(up&&up.open&&up.count&&performance.now()-up.seen>10000)return swap(true);
  if(!joined||!state||!state.id||!cur||cur.id!==state.id)return;
  if(state.playing&&au.paused&&au.readyState>2)apply(false);
