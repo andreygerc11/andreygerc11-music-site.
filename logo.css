@@ -1,0 +1,5 @@
+.nd-logo{font-family:'Playfair Display',Georgia,serif!important;font-size:1.6rem!important;font-weight:900!important;line-height:1.2!important;letter-spacing:1px!important;text-transform:none!important;text-decoration:none!important;color:#fff!important;white-space:nowrap}
+.nd-logo span{color:#20c997!important}
+.nd-logo small{font:700 .7rem Montserrat,sans-serif;letter-spacing:1px;color:#aaa;margin-left:8px}
+@media(max-width:480px){.nd-logo{font-size:1.3rem!important}}
+@media(max-width:700px){.nd-in{display:none}}
