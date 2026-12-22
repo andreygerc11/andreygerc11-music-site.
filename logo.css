@@ -3,3 +3,4 @@
 .nd-logo small{font:700 .7rem Montserrat,sans-serif;letter-spacing:1px;color:#aaa;margin-left:8px}
 @media(max-width:480px){.nd-logo{font-size:1.3rem!important}}
 @media(max-width:700px){.nd-in{display:none}}
+.footer-logo,.footer-logo-text{text-decoration:none!important}
