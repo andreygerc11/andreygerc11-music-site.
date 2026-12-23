@@ -13,16 +13,16 @@
   "notes": "Захист від глушіння GPS точніший у дорозі: без стрибків на кілометри, сумнівні точки веж перевіряються, точка не зупиняється між вежами."
  },
  "autosender": {
-  "code": 61,
-  "name": "7.0",
-  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/linyvets-7.0/Linyvets.apk",
-  "notes": "Телеграм за номером виправлено; розсилка всім контактам; журнал файлом"
+  "code": 62,
+  "name": "7.1",
+  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/linyvets-7.1/Linyvets.apk",
+  "notes": "Новорічне оновлення: значок з ялинкою й подарунок — ключ повного доступу на 15 днів з дня активації. Виправлено хибне прохання увімкнути службу"
  },
  "adblock": {
-  "code": 19,
-  "name": "4.0",
-  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/noads-vpn-4.0/NoAds-VPN.apk",
-  "notes": "Безкоштовна версія: ВПН з рекламою. Преміум — блок реклами всюди й без реклами. Новий вигляд для ТБ"
+  "code": 20,
+  "name": "4.1",
+  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/noads-vpn-4.1/NoAds-VPN.apk",
+  "notes": "Новорічне оновлення: значок з ялинкою й подарунок — ключ Преміуму на 15 днів з дня активації"
  },
  "audio": {
   "code": 154,
