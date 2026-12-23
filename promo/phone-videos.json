@@ -5,7 +5,7 @@
  "items": [
   {"code": "antijam", "name": "Антиглушилка", "name_en": "Anti-Jam GPS", "video": "https://nadiya.pp.ua/promo/video/phone/antijam.mp4", "url": "https://nadiya.pp.ua/apps.html#f-antijam", "store": "play"},
   {"code": "autosender", "name": "Лінивець", "name_en": "Linyvets", "video": "https://nadiya.pp.ua/promo/video/phone/autosender.mp4", "url": "https://nadiya.pp.ua/apps.html#f-sloth", "store": "site"},
-  {"code": "adblock", "name": "NoAds VPN", "name_en": "NoAds VPN", "video": "https://nadiya.pp.ua/promo/video/phone/adblock.mp4", "url": "https://nadiya.pp.ua/apps.html#f-adblock", "store": "site"},
+  {"code": "adblock", "name": "NoAds VPN", "name_en": "NoAds VPN", "video": "https://nadiya.pp.ua/promo/video/phone/adblock.mp4?v=1", "url": "https://nadiya.pp.ua/apps.html#f-adblock", "store": "site"},
   {"code": "torrent", "name": "Торент для ПК", "name_en": "Torent for Windows", "video": "https://nadiya.pp.ua/promo/video/phone/torrent.mp4", "url": "https://nadiya.pp.ua/apps.html#f-torrent", "store": "microsoft"},
   {"code": "audio", "name": "Hertz Creative Studio Pro", "name_en": "Hertz Creative Studio Pro", "video": "https://nadiya.pp.ua/promo/video/phone/audio.mp4", "url": "https://nadiya.pp.ua/apps.html#f-audio", "store": "microsoft"}
  ]
