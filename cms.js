@@ -6,6 +6,7 @@
 
     let creds = null;
     try { creds = JSON.parse(sessionStorage.getItem(KEY)); if (!creds || !creds.staffToken) creds = null; } catch (e) {}
+    if (creds && !window.hzIdle) { const s = document.createElement('script'); s.src = '/idle.js'; document.head.appendChild(s); }
     const wantEdit = !!creds && /#edit\b/.test(location.hash);
     const isP = /\/p(\.html)?$/.test(location.pathname);
     const slug = (new URLSearchParams(location.search).get('s') || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
