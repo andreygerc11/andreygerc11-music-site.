@@ -13,16 +13,17 @@
   "notes": "Захист від глушіння GPS точніший у дорозі: без стрибків на кілометри, сумнівні точки веж перевіряються, точка не зупиняється між вежами."
  },
  "autosender": {
-  "code": 66,
-  "name": "7.5",
-  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/linyvets-7.5/Linyvets.apk",
-  "notes": "Власний пароль і «Забули пароль?», новий «Мій профіль». Повідомлення йде саме тій людині: застосунок звіряє ім’я перед надсиланням. Телефон знову замикається після надсилання, одноразові повідомлення не губляться. Преміум можна оплатити карткою прямо в застосунку."
+  "code": 67,
+  "name": "7.6",
+  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/linyvets-7.6/Linyvets.apk",
+  "notes": "«Мій профіль» заповнений одразу після оновлення, кнопка «Створити пароль» видна без очікування. Набраний пароль не можуть прочитати інші застосунки. У розкладі спершу те, що ще надійде."
  },
  "adblock": {
-  "code": 20,
-  "name": "4.1",
-  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/noads-vpn-4.1/NoAds-VPN.apk",
-  "notes": "Новорічне оновлення: значок з ялинкою й подарунок — ключ Преміуму на 15 днів з дня активації"
+  "code": 21,
+  "name": "4.2",
+  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/noads-vpn-4.2/NoAds-VPN.apk",
+  "notes": "Власний пароль і «Забули пароль?», новий «Мій профіль». Якщо під час оплати зник інтернет, застосунок сам перевірить її ще раз. Якщо блокування реклами не ввімкнулося, видно чому. Пультом телевізора зручніше переходити між полями.",
+  "notes_en": "Your own password and “Forgot password?”, new “My profile”. If the connection drops during payment, the app checks the payment again by itself. If ad blocking did not start, the app explains why. Easier to use with a TV remote."
  },
  "audio": {
   "code": 161,
