@@ -312,6 +312,8 @@
         #hzSel{position:fixed;pointer-events:none;border:2px solid #3b82f6;z-index:2147482500;box-sizing:border-box;display:none}
         #hzSel i{position:absolute;pointer-events:auto;touch-action:none;width:26px;height:26px;background:#3b82f6;color:#fff;font:700 15px/26px system-ui,sans-serif;text-align:center;border-radius:6px;cursor:move;font-style:normal}
         #hzSel .mv{left:-14px;top:-14px}#hzSel .rs{right:-14px;bottom:-14px;cursor:nwse-resize}
+        #hzSel .rd{width:16px;height:16px;box-sizing:border-box;border:2px solid #0c1512;border-radius:50%;background:#facc15;cursor:pointer;display:none}#hzSel .rd::before{content:'';position:absolute;inset:-12px}
+        #hzSel .rd[data-v]::after{content:attr(data-v);position:absolute;left:50%;bottom:20px;transform:translateX(-50%);padding:0 8px;border-radius:6px;background:#0c1512;color:#facc15}
         #hzBox{position:fixed;left:6px;top:50%;transform:translateY(-50%);z-index:2147483000;display:flex;flex-direction:column;gap:3px;background:#0c1512;border:1px solid #20c99766;border-radius:12px;padding:4px}
         #hzBox button{width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:#e8fff7;font:700 18px system-ui,sans-serif;cursor:pointer;padding:0}
         #hzBox button.on,#hzBox button:hover{background:#20c99744}
@@ -323,6 +325,8 @@
         #hzProps input[type=number]{width:58px;background:#08100d;color:#fff;border:1px solid #ffffff33;border-radius:6px;padding:5px}
         #hzProps input[type=color]{width:34px;height:28px;padding:0;border:1px solid #ffffff33;border-radius:6px;background:none;cursor:pointer}
         #hzProps input[type=range]{width:90px}
+        #hzProps .k{display:inline-block;width:12px;height:12px;border:0 solid currentColor;vertical-align:-2px}
+        #hzProps .k0{border-width:3px 0 0 3px;border-top-left-radius:10px}#hzProps .k1{border-width:3px 3px 0 0;border-top-right-radius:10px}#hzProps .k2{border-width:0 3px 3px 0;border-bottom-right-radius:10px}#hzProps .k3{border-width:0 0 3px 3px;border-bottom-left-radius:10px}
         #hzProps select,#hzProps textarea{background:#08100d;color:#fff;border:1px solid #ffffff33;border-radius:6px;padding:4px;font:13px system-ui,sans-serif}
         #hzProps textarea{width:220px;height:32px;resize:vertical}
         .hz-tools{position:absolute;top:8px;right:8px;z-index:2147482000;display:flex;flex-wrap:wrap;gap:2px;background:rgba(12,21,18,.94);border:1px solid #20c99766;border-radius:10px;padding:3px;max-width:calc(100% - 16px)}
@@ -684,11 +688,12 @@
     const yMap = new Map();
     function yk(el) { if (!el.__hzy) { el.__hzy = 'y:' + page + ':' + hash(domPath(el)); yMap.set(el.__hzy, el); } return el.__hzy; }
     const S = k => { try { const o = content[k] ? JSON.parse(content[k]) : {}; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+    const rad = s => { const r = (+s.r || 0) + 'px'; return /^[01]{4}$/.test(s.rc || '') ? [...s.rc].map(c => c === '1' ? r : '0').join(' ') : r; };
     const PROPS = {
         ff: v => ['font-family', v], fs: v => ['font-size', v + 'px'], c: v => ['color', v], b: v => ['font-weight', v ? '700' : '400'],
         i: v => ['font-style', v ? 'italic' : 'normal'], u: v => ['text-decoration', v ? 'underline' : 'none'], al: v => ['text-align', v],
         lh: v => ['line-height', String(v)], ls: v => ['letter-spacing', v + 'px'], bg: v => ['background-color', v], op: v => ['opacity', String(v)],
-        r: v => ['border-radius', v + 'px'], p: v => ['padding', v + 'px'], bw: (v, s) => ['border', v + 'px solid ' + (s.bc || '#20c997')],
+        r: (v, s) => ['border-radius', rad(s)], p: v => ['padding', v + 'px'], bw: (v, s) => ['border', v + 'px solid ' + (s.bc || '#20c997')],
         sh: v => ['box-shadow', v ? '0 12px 32px rgba(0,0,0,.45)' : 'none'], w: v => ['width', v + 'px'], z: v => ['z-index', String(v)]
     };
     function styEl(el, s) {
@@ -717,12 +722,12 @@
             if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
             const d = document.createElement('div'); d.className = 'hz-shape'; d.dataset.id = s.id;
             d.style.cssText = 'position:absolute;box-sizing:border-box;left:' + s.x + '%;top:' + s.y + '%;width:' + s.w + '%;height:' + s.h + '%;z-index:' + (s.z || 5) + ';opacity:' + (s.op == null ? 1 : s.op) + ';transform:rotate(' + (s.rot || 0) + 'deg);pointer-events:' + (editing && !preview ? 'auto' : 'none') + ';' + (s.shd ? 'box-shadow:0 12px 32px rgba(0,0,0,.45);' : '');
-            if (s.t === 'vid') { d.style.background = '#000'; d.style.borderRadius = (+s.r || 0) + 'px'; d.style.overflow = 'hidden'; if (!editing || preview) d.style.pointerEvents = 'auto'; d.innerHTML = '<video controls playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain;display:block;background:#000' + (editing && !preview ? ';pointer-events:none' : '') + '" src="' + esc(pv[s.vid] || s.vid || '') + '"></video>'; }
+            if (s.t === 'vid') { d.style.background = '#000'; d.style.borderRadius = rad(s); d.style.overflow = 'hidden'; if (!editing || preview) d.style.pointerEvents = 'auto'; d.innerHTML = '<video controls playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain;display:block;background:#000' + (editing && !preview ? ';pointer-events:none' : '') + '" src="' + esc(pv[s.vid] || s.vid || '') + '"></video>'; }
             else if (s.t === 'line') d.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;overflow:visible;display:block"><line x1="0" y1="' + (s.up ? 100 : 0) + '" x2="100" y2="' + (s.up ? 0 : 100) + '" stroke="' + esc(s.sc || '#20c997') + '" stroke-width="' + (+s.sw || 3) + '" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>';
             else {
                 d.style.background = s.fill || 'transparent';
                 if (+s.sw) d.style.border = (+s.sw) + 'px solid ' + (s.sc || '#20c997');
-                d.style.borderRadius = s.t === 'ell' ? '50%' : (+s.r || 0) + 'px';
+                d.style.borderRadius = s.t === 'ell' ? '50%' : rad(s);
                 if (s.img) { d.style.backgroundImage = 'url("' + String(pv[s.img] || s.img).replace(/"/g, '%22') + '")'; d.style.backgroundSize = s.fit || 'cover'; d.style.backgroundPosition = 'center'; d.style.backgroundRepeat = 'no-repeat'; }
                 if (s.txt) d.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:' + ({ left: 'flex-start', right: 'flex-end' }[s.al] || 'center') + ';text-align:' + esc(s.al || 'center') + ';padding:6px;box-sizing:border-box;font-size:' + (+s.fs || 20) + 'px;color:' + esc(s.c || '#ffffff') + ';font-weight:' + (s.b ? 700 : 400) + ';font-style:' + (s.i ? 'italic' : 'normal') + ';font-family:' + esc(s.ff || 'inherit') + ';overflow:hidden;line-height:1.25;overflow-wrap:anywhere">' + String(s.txt).split('\n').map(inline).join('<br>') + '</div>';
             }
@@ -775,6 +780,23 @@
         if (p && p !== document.body && (isIcon(t) || (INL.test(t.tagName) && isRich(p)))) return p;
         return t;
     }
+    let syncR = null;
+    const maxR = el => { const b = el.getBoundingClientRect(); return Math.max(1, Math.round(Math.min(el.offsetWidth || b.width, el.offsetHeight || b.height) / 2)); };
+    const roundable = s => !!s && (s.t === 'rect' || s.t === 'img' || s.t === 'vid' || (s.t === 'text' && !!(s.fill || +s.sw)));
+    function roundStart(e) {
+        const el = selEl(), sh = shp(); if (!el || !roundable(sh)) return;
+        e.preventDefault(); e.stopPropagation();
+        const dot = e.currentTarget, top = maxR(el), r0 = Math.min(+sh.r || 0, top), a = (+sh.rot || 0) * Math.PI / 180, x0 = e.clientX, y0 = e.clientY;
+        let movedAny = false;
+        const mv = ev => {
+            const dx = ev.clientX - x0, dy = ev.clientY - y0; if (Math.abs(dx) + Math.abs(dy) > 2) movedAny = true; if (!movedAny) return;
+            const v = Math.max(0, Math.min(top, Math.round(r0 + ((dy - dx) * Math.cos(a) - (dx + dy) * Math.sin(a)) / 2)));
+            if (v) sh.r = v; else delete sh.r;
+            dot.dataset.v = v; drawShapes(); if (syncR) syncR(true);
+        };
+        const up = () => { ['pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => removeEventListener(n, i ? up : mv)); delete dot.dataset.v; drewAt = Date.now(); if (!movedAny) return; if (!sh.r) delete sh.rc; commitShapes(); props(); };
+        ['pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => addEventListener(n, i ? up : mv));
+    }
     function dragStart(e, mode) {
         const el = selEl(); if (!el) return;
         e.preventDefault(); e.stopPropagation();
@@ -800,10 +822,10 @@
         const sec = topSections().find(s => s.contains(e.target) && s.style.display !== 'none');
         if (!sec) { msg('Малюйте всередині розділу сторінки (не на панелях).'); return; }
         e.preventDefault(); e.stopPropagation();
-        const t = tool, hr = sec.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+        const soft = tool === 'soft', t = soft ? 'rect' : tool, hr = sec.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
         let x1 = x0, y1 = y0;
         const g = document.createElement('div'); g.id = 'hzGhost'; document.body.appendChild(g);
-        const mv = ev => { x1 = ev.clientX; y1 = ev.clientY; Object.assign(g.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', borderRadius: t === 'ell' ? '50%' : '0' }); };
+        const mv = ev => { x1 = ev.clientX; y1 = ev.clientY; Object.assign(g.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', borderRadius: t === 'ell' ? '50%' : soft ? '24px' : '0' }); };
         const up = () => {
             removeEventListener('pointermove', mv); removeEventListener('pointerup', up); g.remove(); drewAt = Date.now();
             let L = Math.min(x0, x1), T = Math.min(y0, y1), W = Math.abs(x1 - x0), H = Math.abs(y1 - y0);
@@ -811,9 +833,10 @@
             if (t === 'line') { W = Math.max(W, 2); H = Math.max(H, 2); }
             const s = { id: newId(), sec: sec.dataset.hzSec, t: t, x: rnd((L - hr.left) / hr.width * 100), y: rnd((T - hr.top) / hr.height * 100), w: rnd(W / hr.width * 100), h: rnd(H / hr.height * 100), z: 5 };
             if (t === 'rect' || t === 'ell') s.fill = '#20c997';
+            if (soft) s.r = 24;
             if (t === 'line') { s.sc = '#20c997'; s.sw = 3; if ((x1 - x0) * (y1 - y0) < 0) s.up = 1; }
             if (t === 'text') { s.txt = 'Ваш текст'; s.fs = 24; s.c = '#ffffff'; }
-            const fin = () => { shapes.push(s); commitShapes(); drawShapes(); setTool('sel'); select({ id: s.id }); msg('Намальовано. Тягніть фігуру, щоб посунути; ⤡ — розмір; вгорі — колір, рамка, текст. Не забудьте «Зберегти».'); };
+            const fin = () => { shapes.push(s); commitShapes(); drawShapes(); setTool('sel'); select({ id: s.id }); msg('Намальовано. Тягніть фігуру, щоб посунути; ⤡ — розмір' + (roundable(s) ? '; жовта крапка — заокруглити кути' : '') + '; вгорі — колір, рамка, текст. Не забудьте «Зберегти».'); };
             if (t === 'vid') { if (W < 200) { W = 360; H = 203; s.w = rnd(W / hr.width * 100); s.h = rnd(H / hr.height * 100); } uploadFile('video/mp4,video/webm,video/quicktime', url => { s.vid = url; fin(); }, 'video_' + page); }
             else if (t === 'img') uploadFile('image/*', url => { s.img = url; fin(); }, 'shape_' + page); else fin();
         };
@@ -831,7 +854,7 @@
         const el = selEl();
         if (!sel || !el || !editing) { if (p) p.remove(); sel = el ? sel : null; return; }
         if (!p) { p = document.createElement('div'); p.id = 'hzProps'; document.body.appendChild(p); }
-        p.innerHTML = '';
+        p.innerHTML = ''; syncR = null;
         const sh = shp();
         if (!sh) selStyle = S(yk(el));
         const o = sh || selStyle;
@@ -851,6 +874,28 @@
         const col = (g, k, title, def) => { inp(g, 'color', k, title, { def: def }); bt(g, '✕', 'Без кольору', () => { setv(k, '', true); props(); }, 'x'); };
         const tog = (g, k, t, title) => bt(g, t, title, () => { setv(k, o[k] ? '' : 1, true); props(); }, o[k] ? 'on' : '');
         const cs = getComputedStyle(sh ? (el.firstElementChild || el) : el);
+        const corners = () => {
+            const g = grp('Кути'), top = sh ? maxR(el) : Math.min(200, maxR(el)), own = sh ? '0' : getComputedStyle(el).borderTopLeftRadius, base = /%$/.test(own) ? top : Math.round(parseFloat(own)) || 0;
+            const cur = () => o.r != null ? +o.r : base, on = i => cur() > 0 && (o.rc || '1111')[i] === '1';
+            const set = (v, final) => { if (v > 0) o.r = Math.min(999, v); else { if (sh) delete o.r; else o.r = 0; if (final) delete o.rc; } live(); if (final) fin(); sync(final); };
+            const flip = i => {
+                const c = [0, 1, 2, 3].map(n => on(n) !== (n === i));
+                if (!c.includes(true)) return set(0, true);
+                if (c.includes(false)) o.rc = c.map(Number).join(''); else delete o.rc;
+                set(cur() || Math.min(24, top), true);
+            };
+            const pre = [[0, 'Прямі'], [12, 'Трохи'], [28, 'Більше'], [999, 'Круглі']].map(a => [a[0], bt(g, a[1], 'Усі вибрані кути: ' + a[1].toLowerCase(), () => { set(a[0], true); props(); })]);
+            const num = type => { const i = document.createElement('input'); Object.assign(i, { type: type, title: 'Заокруглення кутів (пікселі)', min: 0, max: top }); i.oninput = () => set(+i.value, false); i.onchange = () => set(+i.value, true); g.appendChild(i); return i; };
+            const range = num('range'), exact = num('number');
+            const one = [[0, 'Лівий верхній'], [1, 'Правий верхній'], [3, 'Лівий нижній'], [2, 'Правий нижній']].map(a => { const b = bt(g, '', a[1] + ' кут: заокруглити або випрямити', () => { flip(a[0]); props(); }); b.setAttribute('aria-label', b.title); b.innerHTML = '<span class="k k' + a[0] + '"></span>'; return [a[0], b]; });
+            const sync = all => {
+                const v = Math.min(cur(), top);
+                [range, exact].forEach(i => { if (all || document.activeElement !== i) i.value = v; });
+                pre.forEach(a => a[1].classList.toggle('on', a[0] === 999 ? cur() >= top : a[0] === cur()));
+                one.forEach(a => a[1].classList.toggle('on', on(a[0])));
+            };
+            sync(true); syncR = sync;
+        };
         const names = { rect: '▭ Прямокутник', ell: '◯ Еліпс', line: '╱ Лінія', text: 'T Напис', img: '🖼 Фото', vid: '🎬 Відео' };
         const name = sh ? names[sh.t] : (el.tagName === 'VIDEO' ? '🎬 Відео' : el.tagName === 'IMG' ? '🖼 Фото' : /^(A|BUTTON)$/.test(el.tagName) ? '🔗 Кнопка' : /^H\d$/.test(el.tagName) ? '🔠 Заголовок' : ownText(el) ? '📝 Текст' : '▦ Блок');
         const g0 = grp(); g0.insertAdjacentHTML('beforeend', '<b>' + name + '</b>');
@@ -858,6 +903,7 @@
         if (!sh && el.parentElement && el.parentElement !== document.body && !blocked(el.parentElement)) bt(g0, '⬆ Більший блок', 'Вибрати блок, у якому лежить цей елемент', () => select({ el: el.parentElement }));
         if (sh && sh.t === 'vid') bt(g0, '🎬 Інше відео', 'Замінити файл відео', () => uploadFile('video/mp4,video/webm,video/quicktime', url => { sh.vid = url; drawShapes(); commitShapes(); }, 'video_' + page), 'on');
         if (!sh && el.tagName === 'VIDEO') bt(g0, '🎬 Інше відео', 'Замінити файл відео', () => uploadFile('video/mp4,video/webm,video/quicktime', url => { const k = el.dataset.hzI; snap(k); el.src = pv[url] || url; mark(k, JSON.stringify({ u: url, o: srcH(el) })); }, 'video_' + page), 'on');
+        if (sh && sh.t !== 'line' && sh.t !== 'ell') corners();
         const hasText = sh ? (sh.t !== 'line' && sh.t !== 'img' && sh.t !== 'vid') || !!sh.txt : !!el.textContent.trim();
         if (sh && sh.t !== 'line' && sh.t !== 'vid') {
             const g = grp('Текст'); const ta = document.createElement('textarea'); ta.value = sh.txt || ''; ta.placeholder = 'напишіть тут…';
@@ -876,7 +922,7 @@
         if (!sh || (sh.t !== 'line' && sh.t !== 'vid')) { const g = grp('Заливка'); col(g, sh ? 'fill' : 'bg', 'Колір заливки', '#20c997'); if (sh) bt(g, '🖼', 'Фото всередині фігури', () => uploadFile('image/*', url => { sh.img = url; drawShapes(); commitShapes(); }, 'shape_' + page)); if (sh && sh.img) bt(g, sh.fit === 'contain' ? 'Вмістити' : 'Заповнити', 'Як вписати фото', () => { setv('fit', sh.fit === 'contain' ? '' : 'contain', true); props(); }); if (sh && sh.img) bt(g, '✕🖼', 'Прибрати фото', () => { setv('img', '', true); props(); }, 'x'); }
         { const g = grp(sh && sh.t === 'line' ? 'Лінія' : 'Обведення'); inp(g, 'number', sh ? 'sw' : 'bw', 'Товщина (пікселі)', { min: 0, max: 40, def: 0 }); col(g, sh ? 'sc' : 'bc', 'Колір обведення', '#20c997'); if (sh && sh.t === 'line') bt(g, '⇅', 'Змінити нахил лінії', () => { setv('up', sh.up ? '' : 1, true); props(); }); }
         { const g = grp('Прозорість'); inp(g, 'range', 'op', 'Прозорість', { min: 0.05, max: 1, step: 0.05, def: 1 }); }
-        if (!sh || sh.t === 'rect' || sh.t === 'text' || sh.t === 'img' || sh.t === 'vid') { const g = grp('Кути'); inp(g, 'range', 'r', 'Закруглення кутів', { min: 0, max: 80, def: 0 }); }
+        if (!sh) corners();
         if (!sh) { const g = grp('Відступи'); inp(g, 'range', 'p', 'Внутрішні відступи', { min: 0, max: 100, def: 0 }); }
         if (sh) { const g = grp('Поворот'); inp(g, 'range', 'rot', 'Поворот (градуси)', { min: -180, max: 180, def: 0 }); }
         { const g = grp(); tog(g, sh ? 'shd' : 'sh', '◪ Тінь', 'Тінь'); }
@@ -890,21 +936,28 @@
         else bt(ge, '🗑 Видалити', sh ? 'Видалити фігуру (Delete)' : 'Прибрати цей елемент з сайту повністю (Delete)', delSel, 'red');
         bt(ge, '✕', 'Зняти вибір (Esc)', () => select(null), 'x');
     }
+    function roundDot(o, el, b) {
+        const d = o.querySelector('.rd'), s = shp(), on = roundable(s); d.style.display = on ? 'block' : 'none'; if (!on) return;
+        const w = el.offsetWidth, h = el.offsetHeight, top = maxR(el), m = Math.min(top, Math.max(16, +s.r || 0)), x = w / 2 - m, y = m - h / 2, a = (+s.rot || 0) * Math.PI / 180;
+        d.style.left = (b.width / 2 + x * Math.cos(a) - y * Math.sin(a) - 10) + 'px';
+        d.style.top = (b.height / 2 + x * Math.sin(a) + y * Math.cos(a) - 10) + 'px';
+    }
     function selLoop() {
         const o = document.getElementById('hzSel'); if (!o) return;
         const el = selEl();
         if (!el || preview || !el.isConnected) o.style.display = 'none';
-        else { const r = el.getBoundingClientRect(); o.style.cssText = 'display:block;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px'; }
+        else { const r = el.getBoundingClientRect(); o.style.cssText = 'display:block;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px'; roundDot(o, el, r); }
         requestAnimationFrame(selLoop);
     }
     function drawTools() {
         const b = document.createElement('div'); b.id = 'hzBox';
-        [['sel', '↖', 'Вибір: клік — вибрати, двічі — змінити текст, ✥ — посунути'], ['rect', '▭', 'Прямокутник: протягніть мишею'], ['ell', '◯', 'Еліпс / коло'], ['line', '╱', 'Лінія'], ['text', 'T', 'Напис'], ['img', '🖼', 'Фото'], ['vid', '🎬', 'Відео: протягніть рамку й виберіть файл (до 35 МБ)']].forEach(a => { const x = document.createElement('button'); x.type = 'button'; x.dataset.t = a[0]; x.textContent = a[1]; x.title = a[2]; x.onclick = () => setTool(tool === a[0] ? 'sel' : a[0]); b.appendChild(x); });
+        [['sel', '↖', 'Вибір: клік — вибрати, двічі — змінити текст, ✥ — посунути'], ['rect', '▭', 'Прямокутник: протягніть мишею'], ['soft', '▢', 'Прямокутник із заокругленими кутами: протягніть мишею'], ['ell', '◯', 'Еліпс / коло'], ['line', '╱', 'Лінія'], ['text', 'T', 'Напис'], ['img', '🖼', 'Фото'], ['vid', '🎬', 'Відео: протягніть рамку й виберіть файл (до 35 МБ)']].forEach(a => { const x = document.createElement('button'); x.type = 'button'; x.dataset.t = a[0]; x.textContent = a[1]; x.title = a[2]; x.onclick = () => setTool(tool === a[0] ? 'sel' : a[0]); b.appendChild(x); });
         const u = document.createElement('button'); u.type = 'button'; u.textContent = '↶'; u.title = 'Крок назад (Ctrl+Z)'; u.onclick = undo; b.appendChild(u);
         document.body.appendChild(b);
-        const o = document.createElement('div'); o.id = 'hzSel'; o.innerHTML = '<i class="mv" title="Тягніть — посунути">✥</i><i class="rs" title="Тягніть — змінити розмір">⤡</i>'; document.body.appendChild(o);
+        const o = document.createElement('div'); o.id = 'hzSel'; o.innerHTML = '<i class="mv" title="Тягніть — посунути">✥</i><i class="rs" title="Тягніть — змінити розмір">⤡</i><i class="rd" title="Тягніть до середини — заокруглити кути"></i>'; document.body.appendChild(o);
         o.querySelector('.mv').addEventListener('pointerdown', e => dragStart(e, 'mv'));
         o.querySelector('.rs').addEventListener('pointerdown', e => dragStart(e, 'rs'));
+        o.querySelector('.rd').addEventListener('pointerdown', roundStart);
         setTool('sel');
         requestAnimationFrame(selLoop);
         document.addEventListener('pointerdown', e => {
