@@ -10,7 +10,7 @@ const ffmpeg = require('fluent-ffmpeg');
 const ffmpegInstaller = require('@ffmpeg-installer/ffmpeg');
 const { TelegramBot } = require('node-telegram-bot-api');
 const bcrypt = require('bcryptjs');
-const { rateLimit } = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { JWT } = require('google-auth-library');
 
 // Сервісний акаунт Google для стріму з Drive (автентифікований доступ оминає
@@ -93,8 +93,10 @@ const authRateLimiter = rateLimit({
     max: 30,
     standardHeaders: true,
     legacyHeaders: false,
-    // власник (адмін) з правильним паролем — без обмеження; чужі спроби рахуються
-    skip: async (req) => (await isNadiyaServer(req)) || isValidWifeAuth(req.body && req.body.login, req.body && req.body.password),
+    keyGenerator: (req) => ipKeyGenerator(req.headers['cf-connecting-ip'] || req.ip),
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: (req, res) => res.statusCode !== 429 && (res.locals.authOk ?? !!getDoctorAuth(req.body.login, req.body.password)),
+    skip: isNadiyaServer,
     message: { error: "Забагато спроб. Спробуйте пізніше." }
 });
 
@@ -999,6 +1001,7 @@ app.post('/api/register', authRateLimiter, async (req, res) => {
 
 // Універсальний вхід: лікар / адмін / пацієнт. Повертає role для маршрутизації.
 app.post('/api/login', authRateLimiter, async (req, res) => {
+    res.locals.authOk = false;
     try {
         const { email, password } = req.body; // "email" — це або логін лікаря, або email пацієнта
         if (typeof email !== 'string' || typeof password !== 'string' || !password || email.length > 254 || password.length > 1024) return res.status(400).json({error:'Перевірте дані входу.'});
@@ -1007,6 +1010,7 @@ app.post('/api/login', authRateLimiter, async (req, res) => {
         // 1) Лікар або адміністратор (логіни з DOCTORS_JSON / administration@dev.com)
         const dAuth = getDoctorAuth(id, password);
         if (dAuth) {
+            res.locals.authOk = true;
             return res.json({ success: true, role: dAuth.isAdmin ? 'admin' : 'doctor', doctorName: dAuth.name, login: id, staffToken: signStaff(id) });
         }
 
@@ -1014,6 +1018,7 @@ app.post('/api/login', authRateLimiter, async (req, res) => {
         const user = usersDB.find(u => (u.email || '').toLowerCase() === id.toLowerCase());
         const passwordMatches = user && user.password && await bcrypt.compare(password || '', user.password);
         if (passwordMatches) {
+            res.locals.authOk = true;
             return res.json({ success: true, role: 'patient', user: sanitizeUser(user), token: signUser(user.email) });
         }
 
@@ -2599,7 +2604,7 @@ app.post('/api/hit', visitLimiter, express.text({ type: '*/*', limit: '4kb' }), 
     while (keys.length > 120) delete visits.days[keys.shift()];
     visitsDirty = true;
 });
-app.post('/api/admin/visits', (req, res) => {
+app.post('/api/admin/visits', authRateLimiter, (req, res) => {
     const { login, password } = req.body || {};
     if (!isValidWifeAuth(login, password)) return res.status(403).json({ error: "Доступ лише для адміністратора" });
     const days = {};
