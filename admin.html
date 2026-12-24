@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Керування сайтом</title>
+<link rel="icon" type="image/png" href="/favicon.png?v=2">
+<style>
+:root{color-scheme:dark;--ink:#eef3f8;--ink3:#a3b0c2;--line:rgba(255,255,255,.1);--line2:rgba(255,255,255,.2);--blue:#82baff;--grad:linear-gradient(120deg,#6aa8ff,#35d6c4)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:#0d1015;color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(55vmax 42vmax at 10% -8%,rgba(59,130,246,.24),transparent 62%),radial-gradient(46vmax 40vmax at 104% 16%,rgba(20,184,166,.2),transparent 62%),radial-gradient(52vmax 38vmax at 55% 114%,rgba(79,105,230,.18),transparent 62%)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.login{display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
+.box{width:min(400px,100%);padding:28px;border:1px solid var(--line);border-radius:20px;background:rgba(22,28,38,.72);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+.logo{display:grid;place-items:center;width:48px;height:48px;margin-bottom:14px;border-radius:11px;background:var(--grad);color:#05131c}
+.logo svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+h1{margin:0 0 4px;font-size:21px}
+p{margin:0 0 18px;color:var(--ink3)}
+#pw{width:100%;min-height:42px;padding:7px 12px;border:1px solid var(--line2);border-radius:10px;background:rgba(7,10,14,.55)}
+#pw::placeholder{color:#95a2b5}
+.show{display:flex;gap:8px;align-items:center;min-height:36px;color:var(--ink3);font-size:13px;cursor:pointer}
+.show input{width:17px;height:17px;margin:0;accent-color:#35d6c4}
+.err{min-height:21px;margin-bottom:6px;color:#fca5a5;font-size:13px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;padding:0 14px;border:1px solid transparent;border-radius:10px;background:var(--grad);color:#05131c;font-weight:750;text-decoration:none;cursor:pointer}
+.btn:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.45;cursor:default}
+.gh{margin-top:8px;border-color:var(--line2);background:rgba(255,255,255,.085);color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<div class="login"><form class="box" id="f" method="post">
+<span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-6 3 12 3-10 2 7 1.5-3H21"/></svg></span>
+<h1>Керування сайтом</h1>
+<p>Сторінки, новини, музика, лікарі, пацієнти. Пароль — той самий, що й для застосунків.</p>
+<input type="text" name="username" value="administration@dev.com" autocomplete="username" hidden>
+<input type="password" id="pw" placeholder="Пароль" aria-label="Пароль" autocomplete="current-password" maxlength="200" required autofocus>
+<label class="show"><input type="checkbox" id="eye">Показати пароль</label>
+<div class="err" id="err" role="alert"></div>
+<button class="btn" id="go" type="submit">Увійти</button>
+<a class="btn gh" href="https://family-radar-server.onrender.com/admin">Керування застосунками</a>
+</form></div>
+<script>
+(() => {
+  const API = 'https://andreygerc11-music-site.onrender.com', KEY = 'nadiya_admin_creds', LOGIN = 'administration@dev.com';
+  const $ = id => document.getElementById(id);
+  const say = t => { $('err').textContent = t; };
+  let slow = 0;
+  const busy = on => {
+    $('go').disabled = on; $('go').textContent = on ? 'Перевірка…' : 'Увійти';
+    clearTimeout(slow);
+    if (on) slow = setTimeout(() => { $('go').textContent = 'Сервер прокидається, до хвилини…'; }, 6000);
+  };
+  const send = (path, body) => fetch(API + path, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const forget = () => { try { sessionStorage.removeItem(KEY); } catch (e) {} };
+  async function enter(creds) {
+    const r = await send('/api/admin/panel', creds);
+    if (r.status === 401 || r.status === 403) { forget(); return 'Сесія закінчилась. Введіть пароль ще раз.'; }
+    if (r.status === 429) return 'Забагато спроб. Зачекайте кілька хвилин.';
+    const page = r.ok ? await r.text() : '';
+    if (!page) return 'Панель зараз не відкривається. Спробуйте за хвилину.';
+    document.open(); document.write(page); document.close();
+    return '';
+  }
+  async function run(step) {
+    busy(true); say('');
+    let text;
+    try { text = await step(); } catch (e) { text = 'Немає зв’язку із сервером. Спробуйте ще раз.'; }
+    if (!text) return;
+    say(text); busy(false); $('pw').select();
+  }
+  $('eye').onchange = () => { $('pw').type = $('eye').checked ? 'text' : 'password'; };
+  $('f').onsubmit = e => {
+    e.preventDefault();
+    run(async () => {
+      const r = await send('/api/wife-blog/verify', { login: LOGIN, password: $('pw').value });
+      if (r.status === 429) return 'Забагато спроб. Зачекайте кілька хвилин.';
+      if (r.status === 403) return 'Невірний пароль';
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.staffToken) return 'Сайт не відповів. Спробуйте ще раз.';
+      const creds = { login: LOGIN, staffToken: j.staffToken };
+      sessionStorage.setItem(KEY, JSON.stringify(creds));
+      try { localStorage.setItem('nadiya_no_track', '1'); } catch (e) {}
+      return enter(creds);
+    });
+  };
+  let creds = null;
+  try { creds = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {}
+  if (creds && creds.staffToken) run(() => enter({ login: creds.login, staffToken: creds.staffToken }));
+  else try { if (sessionStorage.getItem('hz_idle_out')) { sessionStorage.removeItem('hz_idle_out'); say('Сесію завершено: вас не було 10 хвилин. Введіть пароль ще раз.'); } } catch (e) {}
+})();
+</script>
+</body>
+</html>

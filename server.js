@@ -109,7 +109,30 @@ function signUser(email) {
 }
 const codes = new Map(), letters = new Map();
 const scriptMail = () => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(MAIL_URL) && MAIL_TOKEN.length >= 32;
-const mailReady = () => scriptMail() || !!(EMAIL_API_KEY && EMAIL_FROM);
+const ownMail = () => scriptMail() || !!(EMAIL_API_KEY && EMAIL_FROM);
+const MAIL_RELAY = 'https://family-radar-server.onrender.com/api/v1/site-mail';
+const mailBox = new Map();
+let relayReady = false;
+const mailReady = () => ownMail() || relayReady;
+async function checkRelay() {
+    if (ownMail()) return;
+    try {
+        const r = await axios.get(MAIL_RELAY, { timeout: 70000 });
+        if (typeof r.data?.ready === 'boolean') relayReady = r.data.ready;
+    } catch {}
+    setTimeout(checkRelay, (relayReady ? 30 : 3) * 60 * 1000).unref();
+}
+async function relayMail(message) {
+    const now = Date.now();
+    for (const [k, v] of mailBox) if (v.exp < now) mailBox.delete(k);
+    if (mailBox.size >= 200) return false;
+    const ticket = crypto.randomBytes(24).toString('base64url');
+    mailBox.set(ticket, { exp: now + 120000, message });
+    try {
+        const r = await axios.post(MAIL_RELAY, { ticket }, { timeout: 90000 });
+        return r.data?.ok === true;
+    } catch { return false; } finally { mailBox.delete(ticket); }
+}
 const codeHash = (key, code) => crypto.createHmac('sha256', SESS_KEY).update('code|' + key + '|' + code).digest();
 const CODE_LETTERS = {
     reset: ['Код для нового пароля — центр «Надія»', 'Якщо ви не просили новий пароль, просто не відповідайте на цей лист.'],
@@ -186,14 +209,26 @@ app.use(['/api/patient', '/api/appointments/book', '/api/appointments/my', '/api
 });
 const contactLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false, message: { error: "Забагато повідомлень. Спробуйте пізніше." } });
 const OWNER_PATH = process.env.ADMIN_PATH || '';
+async function ownerPage(f) {
+    const r = await axios.get(`https://api.github.com/repos/${PATIENTS_REPO}/contents/owner/${f}.html`, { headers: { 'Authorization': `token ${GITHUB_TOKEN}`, 'Accept': 'application/vnd.github.raw' }, responseType: 'text', transformResponse: x => x });
+    return r.data;
+}
+const sendOwnerPage = async (res, f) => {
+    try { res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).type('text/plain').send(await ownerPage(f)); }
+    catch (e) { res.status(502).send(''); }
+};
 app.get('/api/p/:k/:f?', async (req, res) => {
     const f = req.params.f || 'owner';
     if (!OWNER_PATH || Buffer.byteLength(req.params.k) !== Buffer.byteLength(OWNER_PATH) || !crypto.timingSafeEqual(Buffer.from(req.params.k), Buffer.from(OWNER_PATH)) || !/^(owner|admin)$/.test(f) || !GITHUB_TOKEN || !PATIENTS_REPO)
         return res.status(404).type('html').send('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET ' + String(req.path).replace(/[&<>"']/g, '') + '</pre>\n</body>\n</html>\n');
-    try {
-        const r = await axios.get(`https://api.github.com/repos/${PATIENTS_REPO}/contents/owner/${f}.html`, { headers: { 'Authorization': `token ${GITHUB_TOKEN}`, 'Accept': 'application/vnd.github.raw' }, responseType: 'text', transformResponse: x => x });
-        res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).type('text/plain').send(r.data);
-    } catch (e) { res.status(502).send(''); }
+    await sendOwnerPage(res, f);
+});
+app.get('/api/mail-ticket/:t', (req, res) => {
+    const e = mailBox.get(req.params.t);
+    mailBox.delete(req.params.t);
+    res.set('Cache-Control', 'no-store');
+    if (!e || e.exp < Date.now()) return res.status(404).json({ error: 'Немає такого листа' });
+    res.json(e.message);
 });
 
 // Лікар або адміністратор у застосунку «Надія»: пароль там уже перевірено при вході, сервер застосунку
@@ -2169,6 +2204,13 @@ app.get('/api/site-content', (req, res) => {
     res.json(siteContent);
 });
 
+app.post('/api/admin/panel', authRateLimiter, async (req, res) => {
+    const { login, password, page } = req.body || {};
+    if (!isValidWifeAuth(login, password)) return res.status(403).json({ error: "Доступ лише для адміністратора" });
+    if (!GITHUB_TOKEN || !PATIENTS_REPO) return res.status(503).json({ error: "Панель недоступна" });
+    await sendOwnerPage(res, page === 'admin' ? 'admin' : 'owner');
+});
+
 const radarTickets = new Map();
 app.post('/api/admin/radar-ticket', authRateLimiter, (req, res) => {
     const { login, password } = req.body || {};
@@ -2461,11 +2503,16 @@ async function notifyPatientTelegram(appt, text) {
 // Надіслати пацієнту лист на email через Resend (окремий від Telegram канал).
 // Повертає false, якщо пошта не налаштована, немає адреси або сталася помилка.
 async function sendEmail(to, subject, html) {
-    if (!mailReady()) { console.warn('✉️ Email не налаштовано (нема MAIL_URL/MAIL_TOKEN)'); return false; }
+    if (!mailReady()) { console.warn('✉️ Email не налаштовано (сервер застосунків не готовий слати листи)'); return false; }
     if (!to) return false;
+    const text = html.replace(/<br\s*\/?>|<\/(p|div|h\d|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+    if (!ownMail()) {
+        const sent = await relayMail({ to, subject, text: text || subject, html });
+        if (!sent) console.error('Не вдалося надіслати лист через сервер застосунків');
+        return sent;
+    }
     if (scriptMail()) {
         try {
-            const text = html.replace(/<br\s*\/?>|<\/(p|div|h\d|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
             const r = await axios.post(MAIL_URL, { token: MAIL_TOKEN, to, subject, text: text || subject, html }, { timeout: 25000 });
             if (r.data?.ok === true) return true;
         } catch {}
@@ -2845,6 +2892,7 @@ const PORT = process.env.PORT || 10000;
 
 Promise.all([syncBlogFromGitHub(), fetchMusicFromDrive(), syncUsersFromGitHub(), syncReviewsFromGitHub(), syncSiteContentFromGitHub(), syncAppointmentsFromGitHub(), syncDoctorsFromGitHub()]).then(() => {
     migrateCategoryBanners().catch(e => console.error('Помилка міграції банерів:', e.message));
+    checkRelay();
     app.listen(PORT, '0.0.0.0', () => {
         console.log(`🚀 Сервер успішно запущено на порту ${PORT}`);
 
