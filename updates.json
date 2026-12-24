@@ -1,10 +1,10 @@
 {
  "_": "Нова версія: новий випуск на github.com/andreygerc11/nadiya-apps (латинські назви файлів), копія на Гугл Диск, тут — url/code/name. Застосунки самі покажуть «Оновити», бот і кнопки сайту беруть файл звідси.",
  "antijam": {
-  "code": 11,
-  "name": "3.9.8",
-  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/antijam-3.9.8/Antyhlushylka.apk",
-  "notes": "Новий сучасний дизайн; подарунковий ключ не замінює довший наявний ключ"
+  "code": 13,
+  "name": "3.9.9",
+  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/antijam-3.9.9/Antyhlushylka.apk",
+  "notes": "Реєстрація при першому запуску; застосунок відкривається й на телефонах без Гугл Плей"
  },
  "radar": {
   "code": 198,
