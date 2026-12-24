@@ -871,7 +871,7 @@
             Object.keys(sessionStorage).filter(k => k.startsWith('hz_draft_2:')).forEach(k => sessionStorage.removeItem(k));
             doctorCreds = null;
             showLoginView();
-            location.replace('/login.html');
+            location.replace('/app/#/login');
         }
         document.getElementById('logoutBtn').addEventListener('click', logout);
         window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });

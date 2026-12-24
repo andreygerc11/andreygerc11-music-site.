@@ -2211,6 +2211,7 @@ app.post('/api/admin/panel', authRateLimiter, async (req, res) => {
     await sendOwnerPage(res, page === 'admin' ? 'admin' : 'owner');
 });
 
+const PANEL_PASS = 'https://family-radar-server.onrender.com/panel/pass/';
 const radarTickets = new Map();
 app.post('/api/admin/radar-ticket', authRateLimiter, (req, res) => {
     const { login, password } = req.body || {};
@@ -2220,6 +2221,16 @@ app.post('/api/admin/radar-ticket', authRateLimiter, (req, res) => {
     const ticket = crypto.randomBytes(24).toString('base64url');
     radarTickets.set(ticket, now + 120000);
     res.json({ ticket });
+});
+app.post('/api/admin/enter', authRateLimiter, async (req, res) => {
+    const { ticket } = req.body || {};
+    if (typeof ticket !== 'string' || !/^[\w-]{32}$/.test(ticket)) return res.status(403).json({ error: 'Введіть пароль' });
+    try {
+        const r = await axios.get(PANEL_PASS + ticket, { timeout: 60000 });
+        if (!r.data || r.data.ok !== true) return res.status(403).json({ error: 'Введіть пароль' });
+        res.locals.authOk = true;
+        res.json({ staffToken: signStaff('administration@dev.com') });
+    } catch (e) { res.status(502).json({ error: 'Панель застосунків не відповіла' }); }
 });
 app.get('/api/radar-ticket/:t', (req, res) => {
     const exp = radarTickets.get(req.params.t);

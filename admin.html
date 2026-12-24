@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Керування сайтом</title>
+<title>Вхід власника | Надія</title>
 <link rel="icon" type="image/png" href="/favicon.png?v=2">
 <style>
 :root{color-scheme:dark;--ink:#eef3f8;--ink3:#a3b0c2;--line:rgba(255,255,255,.1);--line2:rgba(255,255,255,.2);--blue:#82baff;--grad:linear-gradient(120deg,#6aa8ff,#35d6c4)}
@@ -35,22 +35,24 @@ p{margin:0 0 18px;color:var(--ink3)}
 <body>
 <div class="login"><form class="box" id="f" method="post">
 <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-6 3 12 3-10 2 7 1.5-3H21"/></svg></span>
-<h1>Керування сайтом</h1>
-<p>Сторінки, новини, музика, лікарі, пацієнти. Пароль — той самий, що й для застосунків.</p>
+<h1>Вхід власника</h1>
+<p>Сайт і застосунки. Один пароль на все.</p>
 <input type="text" name="username" value="administration@dev.com" autocomplete="username" hidden>
 <input type="password" id="pw" placeholder="Пароль" aria-label="Пароль" autocomplete="current-password" maxlength="200" required autofocus>
 <label class="show"><input type="checkbox" id="eye">Показати пароль</label>
 <div class="err" id="err" role="alert"></div>
 <button class="btn" id="go" type="submit">Увійти</button>
-<a class="btn gh" href="https://family-radar-server.onrender.com/admin">Керування застосунками</a>
 </form></div>
 <script>
 (() => {
-  const API = 'https://andreygerc11-music-site.onrender.com', KEY = 'nadiya_admin_creds', LOGIN = 'administration@dev.com';
+  const API = 'https://andreygerc11-music-site.onrender.com', PANEL = 'https://family-radar-server.onrender.com', KEY = 'nadiya_admin_creds', LOGIN = 'administration@dev.com';
   if (window.top !== window) {
     try { window.top.location.hash = '#pages'; } catch (e) { document.body.textContent = ''; }
     return;
   }
+  const [, to, arg] = /^#(subs|tk)(?:=([\w-]+))?$/.exec(location.hash) || [];
+  const subs = to === 'subs';
+  if (to) history.replaceState(null, '', location.pathname + (subs ? '#subs' : ''));
   const $ = id => document.getElementById(id);
   const say = t => { $('err').textContent = t; };
   let slow = 0;
@@ -61,11 +63,18 @@ p{margin:0 0 18px;color:var(--ink3)}
   };
   const send = (path, body) => fetch(API + path, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const forget = () => { try { sessionStorage.removeItem(KEY); } catch (e) {} };
+  const keep = staffToken => {
+    const creds = { login: LOGIN, staffToken };
+    sessionStorage.setItem(KEY, JSON.stringify(creds));
+    try { localStorage.setItem('nadiya_no_track', '1'); } catch (e) {}
+    return creds;
+  };
   async function enter(creds) {
-    const r = await send('/api/admin/panel', creds);
+    const r = await send(subs ? '/api/admin/radar-ticket' : '/api/admin/panel', creds);
     if (r.status === 401 || r.status === 403) { forget(); return 'Сесія закінчилась. Введіть пароль ще раз.'; }
     if (r.status === 429) return 'Забагато спроб. Зачекайте кілька хвилин.';
-    const page = r.ok ? await r.text() : '';
+    const page = r.ok ? await (subs ? r.json().then(j => j.ticket) : r.text()) : '';
+    if (page && subs) { location.replace(PANEL + '/panel?tk=' + page); return ''; }
     if (!page) return 'Панель зараз не відкривається. Спробуйте за хвилину.';
     document.open(); document.write(page); document.close();
     return '';
@@ -86,12 +95,16 @@ p{margin:0 0 18px;color:var(--ink3)}
       if (r.status === 403) return 'Невірний пароль';
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.staffToken) return 'Сайт не відповів. Спробуйте ще раз.';
-      const creds = { login: LOGIN, staffToken: j.staffToken };
-      sessionStorage.setItem(KEY, JSON.stringify(creds));
-      try { localStorage.setItem('nadiya_no_track', '1'); } catch (e) {}
-      return enter(creds);
+      return enter(keep(j.staffToken));
     });
   };
+  const over = subs && { idle: 'Сесію завершено: вас не було 10 хвилин. Введіть пароль ще раз.', expired: 'Сесія закінчилась. Введіть пароль ще раз.', out: 'Ви вийшли. Щоб повернутися, введіть пароль.' }[arg];
+  if (over) { forget(); return say(over); }
+  if (to === 'tk' && arg) return run(async () => {
+    const r = await send('/api/admin/enter', { ticket: arg });
+    const j = await r.json().catch(() => ({}));
+    return r.ok && j.staffToken ? enter(keep(j.staffToken)) : 'Введіть пароль.';
+  });
   let creds = null;
   try { creds = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {}
   if (creds && creds.staffToken) run(() => enter({ login: creds.login, staffToken: creds.staffToken }));
