@@ -170,6 +170,8 @@
             <div class="profile-email" id="userEmail">Завантаження...</div>
             <div class="profile-role">Особистий кабінет пацієнта</div>
             <button class="btn-logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Вийти з акаунта</button>
+            <button class="btn-logout" id="logoutAllBtn"><i class="fas fa-power-off"></i> Вийти на всіх пристроях</button>
+            <button class="btn-logout" id="deleteAccountBtn"><i class="fas fa-trash"></i> Видалити акаунт і дані</button>
         </aside>
 
         <main class="settings-content">
@@ -453,12 +455,12 @@
                 <div class="consult-item">
                     <div class="consult-item-head">
                         <span class="consult-date">${formatDate(c.createdAt)}</span>
-                        <span class="consult-status status-${c.status}">${STATUS_LABELS[c.status] || c.status}</span>
+                        <span class="consult-status status-${c.status}">${STATUS_LABELS[c.status] || escapeH(c.status)}</span>
                     </div>
                     <div class="consult-body">
-                        ${c.doctorName ? `<p><span class="field-label">Лікар:</span> ${c.doctorName}</p>` : ''}
-                        ${c.notes ? `<p><span class="field-label">Нотатки лікаря:</span> ${c.notes}</p>` : ''}
-                        ${c.prescription ? `<p><span class="field-label">Призначення:</span> ${c.prescription}</p>` : ''}
+                        ${c.doctorName ? `<p><span class="field-label">Лікар:</span> ${escapeH(c.doctorName)}</p>` : ''}
+                        ${c.notes ? `<p><span class="field-label">Нотатки лікаря:</span> ${escapeH(c.notes)}</p>` : ''}
+                        ${c.prescription ? `<p><span class="field-label">Призначення:</span> ${escapeH(c.prescription)}</p>` : ''}
                         ${!c.doctorName && !c.notes ? '<p style="color: var(--text-muted);">Очікує на розгляд лікарем.</p>' : ''}
                     </div>
                 </div>
@@ -472,6 +474,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email: currentUser.email })
                 });
+                if (res.status === 403 && (await res.clone().json()).verifyEmail) { safeRedirect('reset'); return; }
                 if (!res.ok) throw new Error();
                 const data = await res.json();
 
@@ -736,6 +739,27 @@
                 alert('Помилка сервера. Перевірте з\'єднання.');
                 this.innerHTML = originalText;
                 this.disabled = false;
+            }
+        });
+
+        document.getElementById('logoutAllBtn').addEventListener('click', async () => {
+            if (!confirm('Вийти з акаунта на всіх пристроях?')) return;
+            const res = await fetch(`${API}/api/logout-all`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+            if (!res.ok) { alert('Не вдалося. Спробуйте пізніше.'); return; }
+            localStorage.removeItem('hz_user');
+            safeRedirect('login');
+        });
+
+        document.getElementById('deleteAccountBtn').addEventListener('click', async function () {
+            if (!confirm('Видалити ваш акаунт, записи й медичну картку? Ми зробимо це протягом 30 днів. Записи, які клініка зобовʼязана зберігати за законом, залишаться на встановлений ним строк.')) return;
+            this.disabled = true;
+            try {
+                const res = await fetch(`${API}/api/patient/delete-request`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                if (!res.ok) throw new Error();
+                alert('Запит прийнято. Ми видалимо акаунт і дані протягом 30 днів.');
+            } catch (e) {
+                this.disabled = false;
+                alert('Не вдалося надіслати запит. Спробуйте пізніше або напишіть на andriyherts@gmail.com з темою «Видалити акаунт».');
             }
         });
 

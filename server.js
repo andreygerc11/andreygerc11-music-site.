@@ -101,9 +101,43 @@ const authRateLimiter = rateLimit({
 });
 
 const SESS_KEY = process.env.SESSION_SECRET || (process.env.GITHUB_TOKEN ? crypto.createHash('sha256').update('nadiya-sess|' + (process.env.ADMIN_PASSWORD || '') + '|' + process.env.GITHUB_TOKEN).digest() : crypto.randomBytes(32));
+const normEmail = e => String(e || '').trim().toLowerCase();
+const findUser = e => usersDB.find(u => normEmail(u.email) === normEmail(e));
 function signUser(email) {
-    const p = Buffer.from(JSON.stringify({ e: String(email), x: Date.now() + 30 * 864e5 })).toString('base64url');
+    const p = Buffer.from(JSON.stringify({ e: String(email), v: findUser(email)?.sessionVersion || 0, x: Date.now() + 30 * 864e5 })).toString('base64url');
     return p + '.' + crypto.createHmac('sha256', SESS_KEY).update(p).digest('base64url');
+}
+const codes = new Map(), letters = new Map();
+const scriptMail = () => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(MAIL_URL) && MAIL_TOKEN.length >= 32;
+const mailReady = () => scriptMail() || !!(EMAIL_API_KEY && EMAIL_FROM);
+const codeHash = (key, code) => crypto.createHmac('sha256', SESS_KEY).update('code|' + key + '|' + code).digest();
+const CODE_LETTERS = {
+    reset: ['Код для нового пароля — центр «Надія»', 'Якщо ви не просили новий пароль, просто не відповідайте на цей лист.'],
+    verify: ['Підтвердіть пошту — центр «Надія»', 'Якщо ви не реєструвалися, нічого не робіть.'],
+    bot: ['Код для запису через Телеграм — центр «Надія»', 'Якщо ви не записувалися через бота, нікому не передавайте цей код.']
+};
+function sendCode(purpose, email, exists, key = purpose + '|' + email) {
+    const now = Date.now(), mail = purpose + '|' + email;
+    for (const [k, v] of codes) if (v.until < now) codes.delete(k);
+    for (const [k, v] of letters) if (v[v.length - 1] < now - 36e5) letters.delete(k);
+    const sent = (letters.get(mail) || []).filter(t => t > now - 36e5);
+    if (sent.length >= 3) return;
+    letters.set(mail, [...sent, now]);
+    if (!exists) return;
+    const code = String(crypto.randomInt(1000000)).padStart(6, '0');
+    codes.set(key, { hash: codeHash(key, code), until: now + 10 * 60000, tries: 0 });
+    const [subject, note] = CODE_LETTERS[purpose];
+    sendEmail(email, subject, appointmentEmailHtml(`Ваш код: <b style="font-size:24px">${code}</b>\nВін діє 10 хвилин. ${note}`));
+}
+function takeCode(key, code) {
+    const entry = codes.get(key);
+    if (!entry || entry.until < Date.now()) return null;
+    if (!crypto.timingSafeEqual(entry.hash, codeHash(key, String(code || '').trim()))) {
+        if (++entry.tries >= 5) codes.delete(key);
+        return null;
+    }
+    codes.delete(key);
+    return entry;
 }
 function staffCreds(login) {
     const l = String(login || '').toLowerCase();
@@ -112,7 +146,7 @@ function staffCreds(login) {
     return d ? { login: d.login, password: d.password } : null;
 }
 const staffSig = (p) => crypto.createHmac('sha256', SESS_KEY).update('staff|' + p).digest('base64url');
-const pwTag = (pw) => crypto.createHash('sha256').update('pw|' + pw).digest('base64url').slice(0, 10);
+const pwTag = (pw) => crypto.createHmac('sha256', SESS_KEY).update('pw|' + pw).digest('base64url').slice(0, 16);
 function signStaff(login) {
     const c = staffCreds(login);
     if (!c) return null;
@@ -137,12 +171,15 @@ function readUser(req) {
     const sig = Buffer.from(crypto.createHmac('sha256', SESS_KEY).update(m[1]).digest('base64url'));
     const got = Buffer.from(m[2]);
     if (sig.length !== got.length || !crypto.timingSafeEqual(sig, got)) return null;
-    try { const o = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8')); return o.x > Date.now() && o.e ? o.e : null; } catch (e) { return null; }
+    try { const o = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8')); const u = o.x > Date.now() && o.e && findUser(o.e); return u && (o.v || 0) === (u.sessionVersion || 0) ? o.e : null; } catch (e) { return null; }
 }
 app.use(['/api/patient', '/api/appointments/book', '/api/appointments/my', '/api/appointments/cancel', '/api/gemini', '/api/sync-lyrics'], async (req, res, next) => {
     if (await isNadiyaServer(req)) return next();
+    if (!usersReady) return res.status(503).json({ error: 'Сервер прокидається. Повторіть спробу за хвилину.' });
     const e = readUser(req);
     if (!e) return res.status(401).json({ error: 'Сесія закінчилась — увійдіть знову', relogin: true });
+    if (/^\/api\/(patient|appointments)/.test(req.baseUrl) && findUser(e)?.emailVerified === false)
+        return res.status(403).json({ error: 'Підтвердіть пошту: відкрийте «Забули пароль?», отримайте код і задайте пароль.', verifyEmail: true });
     if (req.body && typeof req.body === 'object') req.body.email = e;
     req.userEmail = e;
     next();
@@ -243,6 +280,8 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "5853625377";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 // Пошта через Resend (незалежний від Telegram канал сповіщень пацієнту).
 const EMAIL_API_KEY = process.env.EMAIL_API_KEY;
+const MAIL_URL = process.env.MAIL_URL || '';
+const MAIL_TOKEN = process.env.MAIL_TOKEN || '';
 const EMAIL_FROM = process.env.EMAIL_FROM || 'Надія <no-reply@golos-proty-raku.pp.ua>';
 
 // === ТВІЙ ID ПАПКИ GOOGLE DRIVE З ПОВНИМИ ТРЕКАМИ ===
@@ -297,6 +336,39 @@ if (BOT_TOKEN) {
 
     // Сесія майстра запису на прийом (chatId → { email, doctorLogin, date })
     const botApptSession = {};
+    const botPending = new Map();
+
+    async function askBotCode(chatId, text, flow) {
+        const email = normEmail(text);
+        delete botApptSession[chatId];
+        botPending.delete(chatId);
+        if (!validMail(email)) return bot.sendMessage(chatId, "❌ Це не схоже на email. Спробуйте ще раз через меню.");
+        if (!mailReady()) return bot.sendMessage(chatId, "Запис у боті зараз недоступний. Запишіться на сайті.", { reply_markup: { inline_keyboard: [[{ text: "🌐 Записатися на сайті", url: "https://nadiya.pp.ua/app/#/book" }]] } });
+        botPending.set(chatId, { email, flow });
+        sendCode('bot', email, !!findUser(email), 'bot|' + chatId + '|' + email);
+        return bot.sendMessage(chatId, "Якщо ця пошта зареєстрована на сайті, ми надіслали на неї код із 6 цифр. Напишіть його сюди у відповідь. Немає акаунта — зареєструйтесь на сайті.", { reply_markup: { force_reply: true } });
+    }
+
+    async function takeBotCode(chatId, code) {
+        const pending = botPending.get(chatId);
+        const user = takeCode('bot|' + chatId + '|' + pending.email, code) && findUser(pending.email);
+        if (!user) return bot.sendMessage(chatId, "❌ Невірний або прострочений код. Напишіть код ще раз або почніть знову через /menu.");
+        botPending.delete(chatId);
+        if (pending.flow === 'appt') {
+            if (doctorsList.length === 0) return bot.sendMessage(chatId, "Наразі немає доступних лікарів для запису. Спробуйте пізніше.");
+            botApptSession[chatId] = { email: user.email };
+            return bot.sendMessage(chatId, `Дякуємо! Оберіть лікаря, до якого хочете записатися:`, { reply_markup: apptDoctorButtons() });
+        }
+        try {
+            const result = await createConsultationInvoiceForEmail(user.email, chatId);
+            await bot.sendMessage(chatId,
+                `Дякуємо! Запис створено.\n\nІсторію консультацій та нотатки лікаря ви зможете побачити в особистому кабінеті на сайті (вхід за цим самим email).`,
+                { reply_markup: { inline_keyboard: [[{ text: "💳 Оплатити 400 грн", url: result.url }]] } }
+            );
+        } catch (e) {
+            await bot.sendMessage(chatId, "❌ Помилка створення оплати. Спробуйте пізніше або напишіть нам напряму.");
+        }
+    }
 
     const getMainMenu = () => {
         return {
@@ -520,59 +592,10 @@ if (BOT_TOKEN) {
             return;
         }
 
-        if (msg.reply_to_message && msg.reply_to_message.text && msg.reply_to_message.text.includes("Щоб записатися на ПРИЙОМ до лікаря")) {
-            const email = (msg.text || '').trim();
-            const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailPattern.test(email)) {
-                bot.sendMessage(msg.chat.id, "❌ Це не схоже на email. Спробуйте ще раз через меню «Записатися на прийом».");
-                return;
-            }
-            const user = usersDB.find(u => (u.email || '').trim().toLowerCase() === email.toLowerCase());
-            if (!user) {
-                await bot.sendMessage(msg.chat.id,
-                    `❌ Email <b>${email}</b> не зареєстрований на сайті. Записатися на прийом можуть лише зареєстровані пацієнти.`,
-                    { parse_mode: "HTML", reply_markup: { inline_keyboard: [
-                        [{ text: "📝 Зареєструватися на сайті", url: "https://nadiya.pp.ua/register" }],
-                        [{ text: "⬅️ До головного меню", callback_data: "back_to_main" }]
-                    ] } });
-                return;
-            }
-            if (doctorsList.length === 0) {
-                bot.sendMessage(msg.chat.id, "Наразі немає доступних лікарів для запису. Спробуйте пізніше.");
-                return;
-            }
-            botApptSession[msg.chat.id] = { email: user.email };
-            await bot.sendMessage(msg.chat.id, `Дякуємо! Оберіть лікаря, до якого хочете записатися:`, { reply_markup: apptDoctorButtons() });
-            return;
-        }
-
-        if (msg.reply_to_message && msg.reply_to_message.text && msg.reply_to_message.text.includes("Щоб записатися на онлайн-консультацію")) {
-            const email = (msg.text || '').trim();
-            const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailPattern.test(email)) {
-                bot.sendMessage(msg.chat.id, "❌ Це не схоже на email. Спробуйте ще раз, натиснувши кнопку «Записатися на консультацію» в меню.");
-                return;
-            }
-            try {
-                const result = await createConsultationInvoiceForEmail(email, msg.chat.id);
-                await bot.sendMessage(msg.chat.id,
-                    `Дякуємо! Запис створено на <b>${email}</b>.\n\nІсторію консультацій та нотатки лікаря ви зможете побачити в особистому кабінеті на сайті (вхід за цим самим email).`,
-                    { parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "💳 Оплатити 400 грн", url: result.url }]] } }
-                );
-            } catch (e) {
-                if (e && e.code === 'NOT_REGISTERED') {
-                    await bot.sendMessage(msg.chat.id,
-                        `❌ Email <b>${email}</b> не зареєстрований на сайті.\n\nЗаписатися на консультацію можуть лише зареєстровані пацієнти. Будь ласка, спочатку створіть акаунт на сайті (за цим самим email), а потім поверніться сюди й натисніть «Записатися на консультацію».`,
-                        { parse_mode: "HTML", reply_markup: { inline_keyboard: [
-                            [{ text: "📝 Зареєструватися на сайті", url: "https://nadiya.pp.ua/register" }],
-                            [{ text: "⬅️ До головного меню", callback_data: "back_to_main" }]
-                        ] } }
-                    );
-                } else {
-                    bot.sendMessage(msg.chat.id, "❌ Помилка створення оплати. Спробуйте пізніше або напишіть нам напряму.");
-                }
-            }
-        }
+        const asked = msg.reply_to_message?.text || '';
+        const flow = asked.includes("Щоб записатися на ПРИЙОМ до лікаря") ? 'appt' : asked.includes("Щоб записатися на онлайн-консультацію") ? 'consult' : null;
+        if (flow) return askBotCode(msg.chat.id, msg.text, flow);
+        if (botPending.has(msg.chat.id) && /^\s*\d{6}\s*$/.test(msg.text || '')) await takeBotCode(msg.chat.id, msg.text);
     });
 
     async function sendBotInvoice(chatId, trackId, messageId = null) {
@@ -867,13 +890,19 @@ async function listPatientSummaries(scope) {
 
 function sanitizeUser(user) {
     if (!user) return user;
-    const { password, ...safeUser } = user;
+    const { password, sessionVersion, paidInvoices, ...safeUser } = user;
     return safeUser;
 }
 
 app.post('/api/auth/user', (req, res) => res.status(410).json({ error: 'Увійдіть через сторінку входу' }));
 
-app.post('/api/gemini/text', async (req, res) => {
+const aiLimiter = rateLimit({
+    windowMs: 24 * 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
+    keyGenerator: (req) => req.userEmail || ipKeyGenerator(req.headers['cf-connecting-ip'] || req.ip),
+    message: { error: 'Денний ліміт вичерпано. Спробуйте завтра.' }
+});
+
+app.post('/api/gemini/text', aiLimiter, async (req, res) => {
     const { email, payload, isStoryboard } = req.body;
     
     if (!GEMINI_API_KEY) return res.status(500).json({ error: "Немає GEMINI_API_KEY" });
@@ -906,7 +935,7 @@ app.post('/api/gemini/text', async (req, res) => {
     }
 });
 
-app.post('/api/gemini/image', async (req, res) => {
+app.post('/api/gemini/image', aiLimiter, async (req, res) => {
     const { email, payload } = req.body;
     
     if (!GEMINI_API_KEY) return res.status(500).json({ error: "Немає GEMINI_API_KEY" });
@@ -944,16 +973,55 @@ app.post('/api/gemini/image', async (req, res) => {
 // ==========================================
 
 let accountQueue = Promise.resolve();
+function queueUsers(job) {
+    const result = accountQueue.then(job);
+    accountQueue = result.catch(() => false);
+    return result;
+}
 function addAccount(user) {
-    const result = accountQueue.then(async () => {
-        if (!usersReady || usersDB.some(u => u.email?.toLowerCase() === user.email.toLowerCase())) return false;
+    return queueUsers(async () => {
+        if (!usersReady || findUser(user.email)) return false;
         usersDB.push(user);
         if (await saveUsersToGitHub()) return true;
         usersDB = usersDB.filter(u => u !== user);
         return false;
     });
-    accountQueue = result.catch(() => false);
-    return result;
+}
+async function saveUserChange(user, change) {
+    const before = { ...user };
+    change(user);
+    if (await saveUsersToGitHub()) return true;
+    for (const k of Object.keys(user)) if (!(k in before)) delete user[k];
+    Object.assign(user, before);
+    return false;
+}
+
+async function readCard(email) {
+    if (!GITHUB_TOKEN || !PATIENTS_REPO) return null;
+    try {
+        const res = await axios.get(`https://api.github.com/repos/${PATIENTS_REPO}/contents/patients/${patientFileKey(email)}.json`, { headers: { 'Authorization': `token ${GITHUB_TOKEN}` } });
+        return JSON.parse(Buffer.from(res.data.content, 'base64').toString('utf8'));
+    } catch (e) {
+        if (e.response?.status === 404) return null;
+        throw e;
+    }
+}
+const clinicWrote = card => !!card && (!card.self || (card.consultations || []).some(c => c.doctorName || c.notes || c.prescription));
+async function knownPatient(email) {
+    if (await readCard(email)) return true;
+    if (GITHUB_TOKEN && PATIENTS_REPO && !(await syncAppointmentsFromGitHub())) throw new Error('calendar');
+    return appointments.some(a => normEmail(a.patientEmail) === email);
+}
+const KNOWN_MAIL = 'Ця пошта вже є в нашій базі. Увійдіть через Google або зателефонуйте нам.';
+function confirmOwner(user, name) {
+    return queueUsers(() => saveUserChange(user, u => {
+        if (u.password) {
+            delete u.password;
+            u.sessionVersion = (u.sessionVersion || 0) + 1;
+            if (name) u.name = name;
+        }
+        u.emailVerified = true;
+    }));
 }
 
 app.post('/api/register', authRateLimiter, async (req, res) => {
@@ -979,21 +1047,22 @@ app.post('/api/register', authRateLimiter, async (req, res) => {
         if (usersDB.find(u => (u.email || '').toLowerCase() === em)) {
             return res.json({ error: "Користувач з таким email вже існує" });
         }
+        if (!mailReady() && await knownPatient(em)) return res.json({ error: KNOWN_MAIL });
 
         // Публічний users.json тримаємо мінімальним (без телефону/дати — це PII).
         const hashedPassword = await bcrypt.hash(password, 10);
-        const newUser = { email: em, termsVersion: req.body.terms === true ? '2026-12-21' : undefined, password: hashedPassword, name: displayName.slice(0, 150), status: "free", clips_left: 1, createdAt: new Date().toISOString() };
+        const newUser = { email: em, termsVersion: req.body.terms === true ? '2026-12-21' : undefined, password: hashedPassword, emailVerified: false, name: displayName.slice(0, 150), status: "free", clips_left: 1, createdAt: new Date().toISOString() };
         if (!(await addAccount(newUser))) return res.status(503).json({error:'Обліковий запис не збережено. Спробуйте пізніше.'});
 
         // ПІБ/телефон/дату народження зберігаємо у ПРИВАТНІЙ медкартці (не в публічному репо).
         try {
-            let rec = await getPatientRecord(em);
-            if (!rec) rec = { email: em, fullName: '', phone: '', birthDate: '', medicalHistory: '', consultations: [] };
-            rec.fullName = displayName.slice(0, 150);
-            if (phone) rec.phone = String(phone).trim().slice(0, 20);
-            if (birthDate) rec.birthDate = String(birthDate).slice(0, 10);
-            await savePatientRecord(em, rec);
+            if (!(await getPatientRecord(em))) await savePatientRecord(em, { email: em, fullName: displayName.slice(0, 150), phone: String(phone || '').trim().slice(0, 20), birthDate: String(birthDate || '').slice(0, 10), medicalHistory: '', consultations: [], self: true });
         } catch (e) { /* профіль можна дозаповнити пізніше в кабінеті */ }
+
+        if (mailReady()) {
+            sendCode('verify', em, true);
+            return res.json({ success: true, confirm: true, user: sanitizeUser(newUser) });
+        }
 
         res.json({ success: true, user: sanitizeUser(newUser), token: signUser(newUser.email) });
     } catch (e) { res.status(500).json({ error: 'Операція не вдалася. Повторіть спробу пізніше.' }); }
@@ -1019,6 +1088,13 @@ app.post('/api/login', authRateLimiter, async (req, res) => {
         const passwordMatches = user && user.password && await bcrypt.compare(password || '', user.password);
         if (passwordMatches) {
             res.locals.authOk = true;
+            if (user.emailVerified === false) {
+                if (mailReady()) {
+                    sendCode('verify', normEmail(user.email), true);
+                    return res.json({ success: false, confirm: true, email: user.email, error: 'Підтвердіть пошту: ми надіслали на неї код.' });
+                }
+                if (clinicWrote(await readCard(user.email))) return res.json({ blocked: true, error: KNOWN_MAIL });
+            }
             return res.json({ success: true, role: 'patient', user: sanitizeUser(user), token: signUser(user.email) });
         }
 
@@ -1034,10 +1110,12 @@ app.post('/api/social-auth', authRateLimiter, async (req, res) => {
         if (trusted) {
             const email = String(req.body.email || '').trim(), name = req.body.name;
             if (!email) return res.status(400).json({ error: "Email обов'язковий" });
-            let user = usersDB.find(u => u.email === email);
+            let user = findUser(email);
             if (!user && req.body.terms !== true) return res.status(400).json({error:'Підтвердьте умови реєстрації.'});
-            if (!user) { user = { email, name, createdAt:new Date().toISOString(), termsVersion:req.body.terms === true ? '2026-12-21' : undefined, status: "free", clips_left: 1 }; if (!(await addAccount(user))) return res.status(503).json({error:'Не вдалося зберегти обліковий запис.'}); }
-            return res.json({ success: true, user: sanitizeUser(user) });
+            if (!user) { user = { email, name, createdAt:new Date().toISOString(), termsVersion:req.body.terms === true ? '2026-12-21' : undefined, emailVerified: true, status: "free", clips_left: 1 }; if (!(await addAccount(user))) return res.status(503).json({error:'Не вдалося зберегти обліковий запис.'}); }
+            const takeover = user.emailVerified === false;
+            if (takeover && !(await confirmOwner(user, String(name || '').slice(0, 150)))) return res.status(503).json({error:'Не вдалося зберегти обліковий запис.'});
+            return res.json({ success: true, takeover, user: sanitizeUser(user) });
         }
         if (!cred) return res.status(400).json({ error: 'Оновіть сторінку й спробуйте ще раз' });
         let g;
@@ -1047,9 +1125,67 @@ app.post('/api/social-auth', authRateLimiter, async (req, res) => {
         let user = usersDB.find(u => (u.email || '').toLowerCase() === email);
         if (!user) {
             if (req.body.terms !== true) return res.status(400).json({error:'Для першого входу відкрийте реєстрацію та підтвердьте умови.'});
-            user = { email, name, termsVersion:'2026-12-21', createdAt:new Date().toISOString(), status: "free", clips_left: 1 };
+            user = { email, name, termsVersion:'2026-12-21', createdAt:new Date().toISOString(), emailVerified: true, status: "free", clips_left: 1 };
             if (!(await addAccount(user))) return res.status(503).json({error:'Не вдалося зберегти обліковий запис.'});
+        } else if (user.emailVerified !== true && !(await confirmOwner(user, name))) {
+            return res.status(503).json({error:'Не вдалося зберегти обліковий запис.'});
         }
+        res.json({ success: true, user: sanitizeUser(user), token: signUser(user.email) });
+    } catch (e) { res.status(500).json({ error: 'Операція не вдалася. Повторіть спробу пізніше.' }); }
+});
+
+app.post('/api/logout-all', authRateLimiter, async (req, res) => {
+    const email = readUser(req);
+    const user = email && findUser(email);
+    if (!user) return res.status(401).json({ error: 'Сесія закінчилась — увійдіть знову', relogin: true });
+    if (!(await queueUsers(() => saveUserChange(user, u => { u.sessionVersion = (u.sessionVersion || 0) + 1; })))) return res.status(503).json({ error: 'Повторіть спробу пізніше.' });
+    res.json({ success: true });
+});
+
+const ipLimiter = (max) => rateLimit({
+    windowMs: 15 * 60 * 1000, max, standardHeaders: true, legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(req.headers['cf-connecting-ip'] || req.ip),
+    skip: isNadiyaServer,
+    message: { error: 'Забагато спроб. Спробуйте пізніше.' }
+});
+const BAD_MAIL = { error: 'Некоректна пошта.' };
+const NO_MAIL = { error: 'Надсилання листів зараз не працює. Напишіть нам — допоможемо відновити доступ.', contact: true };
+const SENT = { success: true, message: 'Якщо така пошта зареєстрована, ми надіслали на неї код. Немає листа за кілька хвилин — перевірте «Спам» або напишіть нам.' };
+const validMail = email => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const codeRequest = (purpose, wanted) => (req, res) => {
+    const email = normEmail(req.body.email);
+    if (!validMail(email)) return res.status(400).json(BAD_MAIL);
+    if (!mailReady()) return res.status(400).json(NO_MAIL);
+    const user = findUser(email);
+    sendCode(purpose, email, !!user && wanted(user));
+    res.json(SENT);
+};
+app.post('/api/password/code', ipLimiter(10), codeRequest('reset', () => true));
+app.post('/api/email/code', ipLimiter(10), codeRequest('verify', u => u.emailVerified === false));
+const WRONG_CODE = { error: 'Невірний або прострочений код.' };
+app.post('/api/email/verify', ipLimiter(20), async (req, res) => {
+    try {
+        const email = normEmail(req.body.email), key = 'verify|' + email;
+        const entry = takeCode(key, req.body.code), user = entry && findUser(email);
+        if (!user) return res.status(400).json(WRONG_CODE);
+        if (!(await queueUsers(() => saveUserChange(user, u => { u.emailVerified = true; })))) { codes.set(key, entry); return res.status(503).json({ error: 'Повторіть спробу пізніше.' }); }
+        res.json({ success: true, user: sanitizeUser(user), token: signUser(user.email) });
+    } catch (e) { res.status(500).json({ error: 'Операція не вдалася. Повторіть спробу пізніше.' }); }
+});
+app.post('/api/password/reset', ipLimiter(20), async (req, res) => {
+    try {
+        const email = normEmail(req.body.email), { code, password } = req.body;
+        if (typeof password !== 'string' || password.length < 10 || Buffer.byteLength(password) > 72) return res.status(400).json({ error: 'Пароль має містити від 10 символів до 72 байтів.' });
+        const key = 'reset|' + email;
+        const entry = takeCode(key, code), user = entry && findUser(email);
+        if (!user) return res.status(400).json(WRONG_CODE);
+        const hash = await bcrypt.hash(password, 10);
+        const saved = await queueUsers(() => saveUserChange(user, u => {
+            u.password = hash;
+            u.emailVerified = true;
+            u.sessionVersion = (u.sessionVersion || 0) + 1;
+        }));
+        if (!saved) { codes.set(key, entry); return res.status(503).json({ error: 'Пароль не збережено. Спробуйте ще раз.' }); }
         res.json({ success: true, user: sanitizeUser(user), token: signUser(user.email) });
     } catch (e) { res.status(500).json({ error: 'Операція не вдалася. Повторіть спробу пізніше.' }); }
 });
@@ -1133,21 +1269,40 @@ app.get('/api/stream/:fileId', async (req, res) => {
     }
 });
 
-app.post('/api/pay', async (req, res) => {
+const trackOrders = new Map();
+app.post('/api/pay', ipLimiter(20), async (req, res) => {
     try {
-        const { songId, songName } = req.body;
-        if (!MONO_TOKEN) return res.json({ url: "https://send.monobank.ua/" });
+        const songId = String(req.body.songId || ''), songName = String(req.body.songName || '').slice(0, 150);
+        if (!/^[\w-]{10,80}$/.test(songId) || /^(tg_|consult_)/.test(songId)) return res.status(400).json({ error: "Помилка оплати" });
+        if (!MONO_TOKEN) return res.status(503).json({ error: "Оплата тимчасово недоступна" });
+        const order = crypto.randomBytes(18).toString('base64url');
         const monoRes = await axios.post('https://api.monobank.ua/api/merchant/invoice/create', {
             amount: 3736, ccy: 980, merchantPaymInfo: { destination: `Трек: ${songName}`, reference: songId },
-            redirectUrl: "https://nadiya.pp.ua/success", webHookUrl: "https://andreygerc11-music-site.onrender.com/api/webhook"
+            redirectUrl: "https://nadiya.pp.ua/success?o=" + order, webHookUrl: "https://andreygerc11-music-site.onrender.com/api/webhook"
         }, { headers: { 'X-Token': MONO_TOKEN } });
+        for (const [k, v] of trackOrders) if (v.until < Date.now() || trackOrders.size > 5000) trackOrders.delete(k); else break;
+        trackOrders.set(order, { invoiceId: monoRes.data.invoiceId, songId, songName, until: Date.now() + 48 * 36e5 });
         res.json({ url: monoRes.data.pageUrl });
     } catch (error) { res.status(500).json({ error: "Помилка оплати" }); }
 });
 
-app.post('/api/pay-subscription', async (req, res) => {
+app.get('/api/pay/order/:order', ipLimiter(120), async (req, res) => {
+    const o = trackOrders.get(req.params.order);
+    if (!o || o.until < Date.now()) return res.status(404).json({ error: 'Замовлення не знайдено' });
     try {
-        const { email } = req.body;
+        if (!o.paid) {
+            const r = await axios.get('https://api.monobank.ua/api/merchant/invoice/status', { params: { invoiceId: o.invoiceId }, headers: { 'X-Token': MONO_TOKEN }, timeout: 15000 });
+            if (r.data.status !== 'success') return res.json({ paid: false, status: r.data.status });
+            o.paid = true;
+        }
+        res.json({ paid: true, file: o.songId, name: o.songName });
+    } catch (e) { res.status(503).json({ error: 'Повторіть спробу' }); }
+});
+
+app.post('/api/pay-subscription', ipLimiter(10), async (req, res) => {
+    try {
+        const email = normEmail(req.body.email);
+        if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Некоректна пошта" });
         if (!MONO_TOKEN) return res.json({ url: "https://send.monobank.ua/" });
         const monoRes = await axios.post('https://api.monobank.ua/api/merchant/invoice/create', {
             amount: 34900, 
@@ -1183,15 +1338,67 @@ async function isValidMonoSignature(req) {
     }
 }
 
+function claimInvoice(invoiceId) {
+    return queueUsers(async () => {
+        if (!GITHUB_TOKEN || !GITHUB_REPO) return 'fail';
+        const url = `https://api.github.com/repos/${GITHUB_REPO}/contents/payments.json`;
+        const headers = { 'Authorization': `token ${GITHUB_TOKEN}` };
+        let paid = [], sha;
+        try {
+            const res = await axios.get(url, { headers });
+            paid = JSON.parse(Buffer.from(res.data.content, 'base64').toString('utf8'));
+            sha = res.data.sha;
+        } catch (e) { if (e.response?.status !== 404) return 'fail'; }
+        if (paid.includes(invoiceId)) return 'repeat';
+        try {
+            await axios.put(url, { message: 'Оновлення списку оплат', content: Buffer.from(JSON.stringify([...paid, invoiceId]), 'utf8').toString('base64'), sha }, { headers });
+            return 'ok';
+        } catch (e) { return 'fail'; }
+    });
+}
+
 app.post('/api/webhook', async (req, res) => {
     try {
-        if (MONO_TOKEN && !(await isValidMonoSignature(req))) {
+        if (!MONO_TOKEN) return res.status(503).send('Payments disabled');
+        if (!(await isValidMonoSignature(req))) {
             console.error('❌ Вебхук відхилено: невалідний підпис Monobank');
             return res.status(400).send('Invalid signature');
         }
 
-        const { invoiceId, status, reference } = req.body;
+        const { invoiceId, status, amount, ccy } = req.body;
+        const reference = String(req.body.reference || '');
         if (status === 'success') {
+            const expected = reference.startsWith('tg_') ? BOT_PRICE : reference.startsWith('consult_') ? CONSULTATION_PRICE_UAH * 100 : reference.includes('@') ? 34900 : null;
+            if (expected !== null && (amount !== expected || ccy !== 980)) {
+                console.error('❌ Вебхук: сума чи валюта не збігаються з очікуваною');
+                await sendTelegramMessage(`⚠️ Оплата з неочікуваною сумою, нічого не нараховано. Рахунок: ${String(invoiceId).replace(/[^\w-]/g, '')}`);
+                return res.status(200).send("OK");
+            }
+            if (expected === 34900) {
+                if (!invoiceId || typeof invoiceId !== 'string') return res.status(400).send('No invoice');
+                const result = await queueUsers(async () => {
+                    if (!usersReady) return 'fail';
+                    if (usersDB.some(u => u.paidInvoices?.includes(invoiceId))) return 'repeat';
+                    let user = findUser(reference);
+                    const created = !user;
+                    if (created) { user = { email: normEmail(reference), clips_left: 0 }; usersDB.push(user); }
+                    const saved = await saveUserChange(user, u => {
+                        u.status = "premium";
+                        u.clips_left = (u.clips_left || 0) + 10;
+                        u.paidInvoices = [...(u.paidInvoices || []), invoiceId];
+                    });
+                    if (!saved && created) usersDB = usersDB.filter(u => u !== user);
+                    return saved ? 'ok' : 'fail';
+                });
+                if (result === 'fail') return res.status(500).send("Error");
+                if (result === 'repeat') return res.status(200).send("OK");
+            }
+            if (reference.startsWith('tg_')) {
+                if (!invoiceId || typeof invoiceId !== 'string') return res.status(400).send('No invoice');
+                const result = await claimInvoice(invoiceId);
+                if (result === 'fail') return res.status(500).send("Error");
+                if (result === 'repeat') return res.status(200).send("OK");
+            }
             await sendTelegramMessage(`🔥 <b>Нова оплата!</b>\nРеференс: ${reference}`);
 
             if (reference && reference.startsWith('tg_') && bot) {
@@ -1250,16 +1457,6 @@ app.post('/api/webhook', async (req, res) => {
                         }
                     }
                 }
-            } else if (reference && reference.includes('@')) {
-                let user = usersDB.find(u => u.email === reference);
-                if (!user) {
-                    user = { email: reference, status: "premium", clips_left: 10 };
-                    usersDB.push(user);
-                } else {
-                    user.status = "premium";
-                    user.clips_left = (user.clips_left || 0) + 10;
-                }
-                await saveUsersToGitHub();
             }
         }
         res.status(200).send("OK");
@@ -1788,6 +1985,20 @@ app.post('/api/patient/profile', authRateLimiter, async (req, res) => {
     } catch (e) { res.status(500).json({ error: "Помилка сервера" }); }
 });
 
+app.post('/api/patient/delete-request', authRateLimiter, async (req, res) => {
+    try {
+        const user = findUser(req.userEmail || req.body.email);
+        if (!user) return res.status(404).json({ error: 'Профіль не знайдено.' });
+        if (user.deletionRequestedAt) return res.json({ success: true });
+        const mail = String(user.email).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const saved = await queueUsers(() => saveUserChange(user, u => { u.deletionRequestedAt = new Date().toISOString(); }));
+        if (!saved) return res.status(503).json({ error: 'Повторіть спробу пізніше.' });
+        const text = `🗑 Пацієнт просить видалити акаунт і всі дані: ${mail}. Виконати протягом 30 днів у кабінеті адміністратора.`;
+        await Promise.all([sendTelegramMessage(text), sendEmail('andriyherts@gmail.com', 'Запит на видалення акаунта — сайт «Надія»', appointmentEmailHtml(text))]);
+        res.json({ success: true });
+    } catch (e) { res.status(500).json({ error: 'Помилка сервера' }); }
+});
+
 app.put('/api/patient/profile', authRateLimiter, async (req, res) => {
     try {
         const { email, fullName, phone, birthDate, medicalHistory } = req.body;
@@ -1796,15 +2007,15 @@ app.put('/api/patient/profile', authRateLimiter, async (req, res) => {
         let record = await getPatientRecord(email);
         if (!record) record = { email, consultations: [] };
 
-        record.fullName = (fullName || '').slice(0, 200);
-        record.phone = (phone || '').slice(0, 40);
-        record.birthDate = (birthDate || '').slice(0, 20);
+        if (fullName !== undefined) record.fullName = String(fullName || '').slice(0, 200);
+        if (phone !== undefined) record.phone = String(phone || '').slice(0, 40);
+        if (birthDate !== undefined) record.birthDate = String(birthDate || '').slice(0, 20);
         if (medicalHistory != null && typeof medicalHistory !== 'string') return res.status(400).json({error:'Перевірте опис скарг.'});
         if (medicalHistory?.trim() && medicalHistory !== record.medicalHistory) {
             if (req.body.healthConsent !== true) return res.status(400).json({error:'Потрібна окрема згода на обробку даних про здоров’я.'});
             if (req.body.healthConsent === true) record.historyConsent = { at: new Date().toISOString(), version: '2026-12-21' };
         }
-        record.medicalHistory = (medicalHistory || '').slice(0, 5000);
+        if (medicalHistory !== undefined) record.medicalHistory = (medicalHistory || '').slice(0, 5000);
         if (!record.consultations) record.consultations = [];
 
         const saved = await savePatientRecord(email, record);
@@ -2250,8 +2461,17 @@ async function notifyPatientTelegram(appt, text) {
 // Надіслати пацієнту лист на email через Resend (окремий від Telegram канал).
 // Повертає false, якщо пошта не налаштована, немає адреси або сталася помилка.
 async function sendEmail(to, subject, html) {
-    if (!EMAIL_API_KEY || !EMAIL_FROM) { console.warn('✉️ Email не налаштовано (нема EMAIL_API_KEY/EMAIL_FROM)'); return false; }
+    if (!mailReady()) { console.warn('✉️ Email не налаштовано (нема MAIL_URL/MAIL_TOKEN)'); return false; }
     if (!to) return false;
+    if (scriptMail()) {
+        try {
+            const text = html.replace(/<br\s*\/?>|<\/(p|div|h\d|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+            const r = await axios.post(MAIL_URL, { token: MAIL_TOKEN, to, subject, text: text || subject, html }, { timeout: 25000 });
+            if (r.data?.ok === true) return true;
+        } catch {}
+        console.error('Не вдалося надіслати лист через скрипт');
+        return false;
+    }
     try {
         await axios.post('https://api.resend.com/emails',
             { from: EMAIL_FROM, to: [to], subject, html },

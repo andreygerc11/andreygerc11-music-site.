@@ -128,9 +128,30 @@
             }
         })();
 
-        window.onload = function() {
+        window.onload = async function() {
             const urlParams = new URLSearchParams(window.location.search);
-            const fileId = urlParams.get('file');
+            const order = urlParams.get('o'), note = document.getElementById('loading-text');
+            let fileId = '';
+            if (/^[\w-]{20,40}$/.test(order || '')) {
+                document.querySelector('.container h1').innerText = 'Перевіряємо оплату…';
+                note.style.display = 'block';
+                note.innerText = '⏳ Чекаємо підтвердження банку, зазвичай кілька секунд…';
+                for (let i = 0; i < 20 && !fileId; i++) {
+                    try {
+                        const r = await fetch('https://andreygerc11-music-site.onrender.com/api/pay/order/' + order, { cache: 'no-store' });
+                        const d = await r.json();
+                        if (d.paid) fileId = d.file;
+                        else if (r.status === 404 || ['failure', 'reversed', 'expired'].includes(d.status)) break;
+                    } catch (e) {}
+                    if (!fileId) await new Promise(ok => setTimeout(ok, 3000));
+                }
+                document.querySelector('.container h1').innerText = fileId ? '✅ Оплата успішна! Дякую за підтримку.' : 'Оплату поки не підтверджено';
+                if (!fileId) {
+                    note.innerText = 'Якщо гроші знято, оновіть сторінку за хвилину або напишіть у підтримку — файл надішлемо.';
+                    note.style.color = '#ffb84d';
+                    return;
+                }
+            }
 
             if (fileId) {
                 const downloadUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;

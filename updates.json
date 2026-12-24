@@ -40,10 +40,10 @@
   }
  },
  "torrent": {
-  "code": 274,
-  "name": "2.7.4",
-  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/torent-2.7.4/Torent-Vstanovlennia.exe",
-  "notes": "Оновлені ролики. Швидка реєстрація через Google. Ідеї та помилки можна надіслати просто з програми. Ключ приходить на сайті, на пошту або в Телеграм.",
+  "code": 275,
+  "name": "2.7.5",
+  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/torent-2.7.5/Torent-Vstanovlennia.exe",
+  "notes": "Важливе оновлення безпеки: програма відхиляє торенти, які намагаються записати файли поза вибрану теку. Швидка реєстрація через Google. Ідеї та помилки можна надіслати просто з програми. Ключ приходить на сайті, на пошту або в Телеграм.",
   "builds": {
    "2.2.0": "d0f03e2a21b32d30a86cf494a54ee2113623c052a45e5b5e4c744e39ff143b81",
    "2.2.1": "41716599ccb94bf0725a12e8b30bdd2ca4f1a622c5cfa2e8b31c00a18d162952",
@@ -60,9 +60,10 @@
    "2.7.1": "8704df77e51b74e9a6096a02b5379f84bedf7dd65eb0a36cc61997edaf418c89",
    "2.7.2": "a82756023eb49153f791746630596df6d1e7a960a0e8ad8225f3e90768d68819",
    "2.7.3": "4b8e4ebfae594c8a101793527b31be651e72356b04600928eb3aa24ea53e2cbf",
-   "2.7.4": "90deff6349748db5c8aec5471f22034e770a8aa374b504c085a30d673a66dc5f"
+   "2.7.4": "90deff6349748db5c8aec5471f22034e770a8aa374b504c085a30d673a66dc5f",
+   "2.7.5": "e64426c913cdda60b4012c430394ae7a9076958f9fa02246ad8f7153d932fc01"
   },
-  "sha256": "034530478bab5ae7885b271463fa7a20a3f0386c651720a0c113a8f79a9a3f3e"
+  "sha256": "43caff146635eff0197162ce4db9ca8fd2dbfea7a066acf390048c3febc906a8"
  },
  "nadiya": {
   "code": 4,

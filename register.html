@@ -263,9 +263,9 @@
             if (data.success) {
                 localStorage.setItem('hz_user', JSON.stringify({ email: data.user.email, name: data.user.name || payload.name, token: data.token }));
                 window.location.href = 'profile';
-            }
+            } else { alert(data.error || 'Не вдалося увійти через Google. Спробуйте ще раз.'); }
         } catch (err) {
-            console.error('Google Auth Error:', err);
+            alert('Немає звʼязку із сервером. Спробуйте за хвилину.');
         }
     }
 </script>

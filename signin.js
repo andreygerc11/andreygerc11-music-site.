@@ -12,11 +12,18 @@
   const uk = (data.l || navigator.language || '').startsWith('uk');
   const tr = (u, e) => uk ? u : e;
   document.documentElement.lang = uk ? 'uk' : 'en';
-  const audio = data.p === 'audio';
-  $('app').textContent = 'HERTZ · ' + (audio ? 'CREATIVE STUDIO PRO' : tr('ТОРЕНТ', 'TORENT'));
+  const apps = {
+    'audio': 'CREATIVE STUDIO PRO',
+    'torrent': tr('ТОРЕНТ', 'TORENT'),
+    'autosender': tr('ЛІНИВЕЦЬ', 'SLOTH'),
+    'adblock': 'NOADS VPN',
+    'antijam': tr('АНТИГЛУШИЛКА', 'ANTIJAM GPS')
+  };
+  const known = Object.hasOwn(apps, data.p);
+  $('app').textContent = known ? 'HERTZ · ' + apps[data.p] : 'HERTZ';
   $('title').textContent = tr('Швидка реєстрація', 'Quick sign-up');
   const status = text => { $('status').textContent = text; };
-  if (!/^[a-f0-9]{64}$/.test(data.s || '') || !['audio', 'torrent'].includes(data.p)) {
+  if (!/^[a-f0-9]{64}$/.test(data.s || '') || !known) {
     $('step').hidden = true;
     status(tr('Відкрийте цю сторінку кнопкою входу в програмі.', 'Open this page using the sign-in button in the app.'));
     return;
@@ -25,7 +32,7 @@
   $('code').textContent = data.s.slice(0, 6).toUpperCase();
   $('hint').textContent = tr('Звірте код із кодом у вікні програми. Якщо він інший або ви не відкривали програму, закрийте сторінку.', 'Check that this code matches the app. If it differs, or you did not start sign-in, close this page.');
   const link = document.createElement('a');
-  link.href = 'privacy/' + (audio ? 'audio' : 'torrent') + '.html';
+  link.href = 'privacy/' + data.p + '.html';
   link.target = '_blank';
   link.rel = 'noopener';
   link.textContent = tr('політику конфіденційності', 'privacy policy');

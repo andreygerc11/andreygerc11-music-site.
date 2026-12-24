@@ -364,7 +364,6 @@
                         <div class="ap-time">
                             <span id="apCurrentTime">00:00</span> / <span id="apTotalTime">00:00</span>
                         </div>
-                        <button class="ap-subscribe-btn" onclick="processSubscription(this)">Підписатися</button>
                     </div>
                     <div class="ap-tracklist" id="apTracklist">
                         <div class="ap-loading">Завантаження музики...</div>
@@ -587,7 +586,9 @@
 
       songsData.forEach((song, i) => {
           if (!song || !song.fullId) return;
-          const safeName = (song.name || "Невідомий трек").replace(/'/g, "&apos;").replace(/"/g, "&quot;");
+          const attr = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+          const jsName = attr(JSON.stringify(song.name || "Невідомий трек")), jsId = attr(JSON.stringify(String(song.fullId)));
+          const safeName = attr(song.name || "Невідомий трек");
 
           let isNew = false;
           if (song.date) {
@@ -603,8 +604,8 @@
           div.innerHTML = `
               <div class="ap-track-num">${i + 1}</div>
               <div class="ap-track-title">${safeName} ${isNew ? '<span class="new-badge">NEW</span>' : ''}</div>
-              <div class="ap-track-share" title="Поділитися треком" onclick="event.stopPropagation(); shareTrack('${song.fullId}', '${safeName}')"><i class="fas fa-share-alt"></i></div>
-              <div class="ap-track-price" onclick="event.stopPropagation(); buyTrackHandler('${song.fullId}', '${safeName}', this)">КУПИТИ</div>
+              <div class="ap-track-share" title="Поділитися треком" onclick="event.stopPropagation(); shareTrack(${jsId}, ${jsName})"><i class="fas fa-share-alt"></i></div>
+              <div class="ap-track-price" onclick="event.stopPropagation(); buyTrackHandler(${jsId}, ${jsName}, this)">КУПИТИ</div>
           `;
           div.onclick = () => loadAndPlayTrack(i);
           tracklistEl.appendChild(div);

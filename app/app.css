@@ -54,6 +54,10 @@ label.check input { margin-top: 2px; accent-color: var(--accent); }
 .btn.block { width: 100%; }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.auth .btn.block { min-height: 50px; margin-top: 8px; }
+.auth .link { display: block; width: 100%; min-height: 44px; margin-top: 6px; background: none; border: 0; color: var(--accent); font-weight: 700; font-size: 14px; cursor: pointer; }
+.auth p.lead b { color: var(--text); overflow-wrap: anywhere; }
+label.f input.code { font-size: 26px; letter-spacing: 8px; text-align: center; }
 .err { color: var(--bad); font-size: 13px; min-height: 18px; margin: 4px 0 10px; }
 .muted { color: var(--muted); font-size: 13px; }
 .switch { text-align: center; margin-top: 14px; font-size: 13px; color: var(--muted); }

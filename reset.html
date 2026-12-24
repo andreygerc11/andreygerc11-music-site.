@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex,nofollow">
+    <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Забули пароль | Надія</title>
+    
+    <link rel="icon" type="image/png" href="favicon.png?v=2">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    
+    <style>
+        :root {
+            --accent: #ff4d4d;
+            --dark: #0a0a0b;
+            --glass: rgba(20, 20, 23, 0.8);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --text-main: #f0f0f0;
+            --text-muted: #aaa;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--dark);
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .animated-background {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1;
+            overflow: hidden; pointer-events: none; background: radial-gradient(circle at center, #111 0%, #0a0a0b 100%);
+        }
+        .bg-text-container {
+            position: absolute; top: -20%; left: -10%; width: 120vw; height: 140vh;
+            display: flex; flex-direction: column; justify-content: space-evenly;
+            transform: rotate(-10deg);
+        }
+        .bg-text-row {
+            font-size: 3.5vw; font-weight: 900; white-space: nowrap;
+            color: transparent; -webkit-text-stroke: 1px rgba(255, 255, 255, 0.05);
+            text-transform: uppercase; letter-spacing: 5px;
+        }
+        .row-1, .row-3 { animation: scrollLeft 90s linear infinite; }
+        .row-2, .row-4 { animation: scrollRight 90s linear infinite; }
+        
+        @keyframes scrollLeft { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+        @keyframes scrollRight { 0% { transform: translateX(-50%); } 100% { transform: translateX(0); } }
+
+        .login-card {
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 40px;
+            border-radius: 24px;
+            border: 1px solid var(--border-color);
+            width: 100%;
+            max-width: 420px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+            position: relative;
+            z-index: 10;
+        }
+
+        .btn-back {
+            display: inline-flex; align-items: center; gap: 8px;
+            margin-bottom: 25px; color: var(--text-muted);
+            text-decoration: none; font-size: 0.85rem; font-weight: 600;
+            transition: 0.3s; width: 100%; justify-content: flex-start;
+        }
+        .btn-back:hover { color: #fff; }
+
+        .logo { font-weight: 900; font-size: 1.4rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 30px; }
+        .logo span { color: var(--accent); }
+
+        .input-group { margin-bottom: 20px; text-align: left; }
+        .input-group label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; }
+        
+        input {
+            width: 100%; padding: 14px; background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px;
+            color: white; font-family: inherit; font-size: 1rem; outline: none; transition: 0.3s;
+        }
+        input:focus { border-color: var(--accent); background: rgba(255, 255, 255, 0.1); }
+
+        .btn-submit {
+            width: 100%; padding: 16px; background: var(--accent);
+            color: white; border: none; border-radius: 12px;
+            font-weight: 900; text-transform: uppercase; letter-spacing: 1px;
+            cursor: pointer; transition: 0.3s; margin-top: 10px;
+            box-shadow: 0 5px 15px rgba(255, 77, 77, 0.3);
+        }
+        .btn-submit:hover { background: #fff; color: var(--accent); transform: translateY(-2px); }
+        .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .divider { margin: 25px 0; display: flex; align-items: center; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; }
+        .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.1); }
+        .divider span { padding: 0 15px; }
+
+        #google-btn { display: flex; justify-content: center; }
+
+        .footer-text { margin-top: 25px; font-size: 0.85rem; color: var(--text-muted); }
+        .footer-text a { color: var(--accent); text-decoration: none; font-weight: 700; }
+        .footer-text a:hover { text-decoration: underline; }
+
+        @media (max-width: 480px) {
+            .login-card { padding: 30px 20px; margin: 20px; }
+            .bg-text-row { font-size: 8vw; }
+        }
+            .note { margin-top: 18px; font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; }
+        .note a { color: var(--accent); font-weight: 700; }
+        [hidden] { display: none !important; }
+    </style>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/logo.css">
+</head>
+<body>
+
+<div class="animated-background">
+    <div class="bg-text-container">
+        <div class="bg-text-row row-1">REHABILITATION CENTER • REHABILITATION CENTER • REHABILITATION CENTER</div>
+        <div class="bg-text-row row-2">REHABILITATION CENTER • REHABILITATION CENTER • REHABILITATION CENTER</div>
+        <div class="bg-text-row row-3">REHABILITATION CENTER • REHABILITATION CENTER • REHABILITATION CENTER</div>
+        <div class="bg-text-row row-4">REHABILITATION CENTER • REHABILITATION CENTER • REHABILITATION CENTER</div>
+    </div>
+</div>
+
+<div class="login-card">
+    <a href="/" class="btn-back"><i class="fas fa-arrow-left"></i> На головну</a>
+
+    <a href="/" class="nd-logo" style="display:block;text-align:center;margin-bottom:12px">НадіЯ<span>.</span></a>
+    <div class="logo">ЗАБУЛИ <span>ПАРОЛЬ?</span></div>
+
+    <form id="mailForm" method="post">
+        <div class="input-group">
+            <label for="email">Пошта, з якою ви реєструвалися</label>
+            <input type="email" id="email" maxlength="254" required autocomplete="email">
+        </div>
+        <button type="submit" class="btn-submit">Отримати код</button>
+    </form>
+
+    <form id="codeForm" method="post" hidden>
+        <div class="input-group">
+            <label for="code">Код із листа (6 цифр)</label>
+            <input type="text" id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code">
+        </div>
+        <div class="input-group">
+            <label for="password">Новий пароль (від 10 символів)</label>
+            <input type="password" id="password" minlength="10" maxlength="72" required autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn-submit">Зберегти пароль</button>
+    </form>
+
+    <p class="note" id="status" role="status"></p>
+    <p class="note">Не виходить? <a href="/contacts">Напишіть нам</a></p>
+    <p class="footer-text"><a href="/login?admin">Повернутися до входу</a></p>
+</div>
+
+<script>
+    const API = 'https://andreygerc11-music-site.onrender.com';
+    const $ = id => document.getElementById(id);
+    async function send(form, path, body) {
+        const btn = form.querySelector('button');
+        btn.disabled = true;
+        $('status').textContent = 'Зачекайте...';
+        try {
+            const res = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            const data = await res.json();
+            $('status').textContent = data.message || data.error || '';
+            return data;
+        } catch (err) {
+            $('status').textContent = 'Помилка сервера. Спробуйте пізніше.';
+            return {};
+        } finally { btn.disabled = false; }
+    }
+    $('mailForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = await send($('mailForm'), '/api/password/code', { email: $('email').value });
+        if (data.success) $('codeForm').hidden = false;
+    });
+    $('codeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = await send($('codeForm'), '/api/password/reset', { email: $('email').value, code: $('code').value, password: $('password').value });
+        if (!data.success) return;
+        localStorage.setItem('hz_user', JSON.stringify({ email: data.user.email, name: data.user.name || '', status: data.user.status || 'free', token: data.token }));
+        window.location.href = '/profile';
+    });
+</script>
+<script src="bg.js"></script>
+
+</body>
+</html>

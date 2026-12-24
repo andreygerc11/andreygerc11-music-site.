@@ -169,6 +169,7 @@
       e.preventDefault(); err.textContent = ''; btn.disabled = true; btn.textContent = 'Входимо…';
       try {
         const d = await withWake(() => api('POST', '/login', { body: { login: login.value.trim(), password: pass.value } }), err);
+        if (d.confirm) return askCode(d.email);
         saveAuth(d); destination();
       } catch (ex) { err.textContent = ex.message; }
       finally { btn.disabled = false; btn.textContent = 'Увійти'; }
@@ -178,6 +179,7 @@
       h('label', { class: 'f' }, 'Пошта (лікарі — логін)', login),
       h('label', { class: 'f' }, 'Пароль', pass),
       err, btn,
+      h('button', { type: 'button', class: 'link', text: 'Забули пароль?', onclick: () => { S.forgotMail = login.value.includes('@') ? login.value.trim() : ''; location.hash = '#/forgot'; } }),
       h('div', { class: 'or', text: 'або' }),
       notice('Для входу через Google погоджуюся передати ім’я й пошту та створити кабінет, якщо його ще немає.',googleAgree),
       googleButton(err,googleAgree),
@@ -203,8 +205,10 @@
       btn.disabled = true; btn.textContent = 'Створюємо…';
       try {
         const body = { fullName: f.fullName.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), birthDate: f.birthDate.value, password: f.password.value, terms:agree.checked, version };
+        S.draft = body;
         const d = await withWake(() => api('POST', '/register', { body }), err);
-        saveAuth(d); destination();
+        if (d.confirm) return askCode(d.email);
+        S.draft = null; saveAuth(d); destination();
       } catch (ex) { err.textContent = ex.message; }
       finally { btn.disabled = false; btn.textContent = 'Створити акаунт'; }
     } },
@@ -221,7 +225,103 @@
       err, btn,
       h('div', { class: 'or', text: 'або' }), googleButton(err,agree),
       h('div', { class: 'switch' }, 'Вже є акаунт? ', h('button', { type: 'button', text: 'Увійти', onclick: () => { location.hash = '#/login'; } })));
+    if (S.draft) {
+      for (const k of Object.keys(f)) f[k].value = S.draft[k];
+      agree.checked = !!S.draft.terms;
+    }
     $app.replaceChildren(topBar(), h('div', { class: 'center' }, form));
+  }
+
+  const pendingMail = () => { try { return sessionStorage.getItem('nadiya_confirm') || ''; } catch { return ''; } };
+  function askCode(email) {
+    try { sessionStorage.setItem('nadiya_confirm', email); } catch {}
+    S.sentAt = Date.now();
+    if (location.hash === '#/confirm') route(); else location.hash = '#/confirm';
+  }
+  const codeInput = () => h('input', { type: 'text', class: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]{6}', required: true });
+  function resendButton(err, send) {
+    const btn = h('button', { type: 'button', class: 'btn ghost block', onclick: async () => {
+      btn.disabled = true; err.textContent = '';
+      try { await send(); S.sentAt = Date.now(); toast('Код надіслано ще раз.'); }
+      catch (ex) { err.textContent = ex.message; }
+      tick();
+    } });
+    let timer = null;
+    const tick = () => {
+      clearTimeout(timer);
+      const wait = Math.ceil(((S.sentAt || 0) + 60000 - Date.now()) / 1000);
+      btn.disabled = wait > 0;
+      btn.textContent = wait > 0 ? `Надіслати ще раз (${wait} с)` : 'Надіслати ще раз';
+      if (wait > 0) timer = setTimeout(() => { if (btn.isConnected) tick(); }, 1000);
+    };
+    tick();
+    return btn;
+  }
+  function codeForm(label, submit, ...kids) {
+    const btn = h('button', { class: 'btn primary block', type: 'submit', text: label });
+    return h('form', { class: 'card auth', onsubmit: async (e) => {
+      e.preventDefault(); btn.disabled = true; btn.textContent = 'Зачекайте…';
+      try { await submit(); }
+      finally { btn.disabled = false; btn.textContent = label; }
+    } }, ...kids.map((k) => k === 'submit' ? btn : k));
+  }
+  function finishAuth(d) {
+    try { sessionStorage.removeItem('nadiya_confirm'); } catch {}
+    S.draft = null; saveAuth(d); destination();
+  }
+
+  function viewConfirm() {
+    const email = pendingMail();
+    const err = h('div', { class: 'err', role: 'alert' });
+    const code = codeInput();
+    const form = codeForm('Підтвердити', async () => {
+      err.textContent = '';
+      try { finishAuth(await withWake(() => api('POST', '/confirm', { body: { email, code: code.value.trim() } }), err)); }
+      catch (ex) { err.textContent = ex.message; }
+    },
+      h('h1', { text: 'Код із листа' }),
+      h('p', { class: 'lead' }, 'Введіть 6 цифр, які ми надіслали на ', h('b', { text: email }), '. Немає листа — перевірте «Спам».'),
+      h('label', { class: 'f' }, 'Код', code),
+      err, 'submit',
+      resendButton(err, () => api('POST', '/confirm/resend', { body: { email } })),
+      h('button', { type: 'button', class: 'link', text: 'Змінити пошту', onclick: () => { location.hash = '#/register'; } }));
+    $app.replaceChildren(topBar(), h('div', { class: 'center' }, form));
+    code.focus();
+  }
+
+  function viewForgot() {
+    const err = h('div', { class: 'err', role: 'alert' });
+    const email = h('input', { type: 'email', autocomplete: 'email', required: true, value: S.forgotMail || '' });
+    const code = codeInput();
+    const pass = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: '10', maxlength: '72' });
+    const send = () => api('POST', '/forgot', { body: { email: email.value.trim() } });
+    const back = h('button', { type: 'button', class: 'link', text: 'Повернутися до входу', onclick: () => { location.hash = '#/login'; } });
+    const show = (...nodes) => $app.replaceChildren(topBar(), h('div', { class: 'center' }, ...nodes));
+    const second = () => {
+      const again = resendButton(err, send);
+      show(codeForm('Зберегти пароль', async () => {
+        err.textContent = '';
+        try { finishAuth(await withWake(() => api('POST', '/reset', { body: { email: email.value.trim(), code: code.value.trim(), password: pass.value } }), err)); }
+        catch (ex) { err.textContent = ex.message; }
+      },
+        h('h1', { text: 'Новий пароль' }),
+        h('p', { class: 'lead' }, 'Якщо ', h('b', { text: email.value.trim() }), ' зареєстрована, ми надіслали на неї код. Немає листа — перевірте «Спам».'),
+        h('label', { class: 'f' }, 'Код із листа', code),
+        h('label', { class: 'f' }, 'Новий пароль (від 10 символів)', pass),
+        err, 'submit', again,
+        h('button', { type: 'button', class: 'link', text: 'Змінити пошту', onclick: () => { err.textContent = ''; code.value = ''; first(); } }), back));
+      code.focus();
+    };
+    const first = () => show(codeForm('Отримати код', async () => {
+      err.textContent = '';
+      try { await withWake(send, err); S.sentAt = Date.now(); err.textContent = ''; second(); }
+      catch (ex) { err.textContent = ex.message; }
+    },
+      h('h1', { text: 'Забули пароль?' }),
+      h('p', { class: 'lead', text: 'Вкажіть пошту, з якою ви реєструвалися. Надішлемо код.' }),
+      h('label', { class: 'f' }, 'Пошта', email),
+      err, 'submit', back));
+    first();
   }
 
   function topBar(extra) {
@@ -1060,9 +1160,11 @@
     if (!S.token || !S.me) {
       stopTimers(); $listPane = null;
       if (hash === '#/book') sessionStorage.setItem('nadiya_booking','1');
+      if (hash === '#/forgot') return viewForgot();
+      if (hash === '#/confirm' && pendingMail()) return viewConfirm();
       return hash === '#/register' ? viewRegister() : viewLogin();
     }
-    if (hash === '#/login' || hash === '#/register') { location.hash = '#/'; return; }
+    if (['#/login', '#/register', '#/forgot', '#/confirm'].includes(hash)) { location.hash = '#/'; return; }
     if (hash === '#/new') return S.me.role === 'patient' ? viewNew() : (location.hash = '#/');
     const sec = { '#/book': 'book', '#/card': 'card', '#/docs': 'docs' }[hash];
     if (sec) return S.me.role === 'patient' ? viewMain(null, sec) : (location.hash = '#/');
