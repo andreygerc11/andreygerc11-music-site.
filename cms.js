@@ -994,7 +994,13 @@
         const back = document.createElement('button');
         back.className = 'gh';
         back.textContent = 'До панелі';
-        back.onclick = () => { if (!document.getElementById('hzSave').disabled) location.assign('/doctor-dashboard.html'); };
+        back.onclick = () => {
+            if (document.getElementById('hzSave').disabled) return;
+            let owner = null;
+            try { if (window.parent !== window && window.parent.location.pathname.replace(/\.html$/, '') !== '/doctor-dashboard') owner = window.parent; } catch (e) {}
+            if (!owner) return location.assign('/admin#pages');
+            if (!Object.keys(changed).length || confirm('Є незбережені зміни. Вийти без збереження?')) owner.location.hash = '#pages';
+        };
         bar.appendChild(back);
         document.body.appendChild(bar);
         document.body.style.paddingBottom = (bar.offsetHeight + 16) + 'px';

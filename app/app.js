@@ -418,7 +418,7 @@
       cons.forEach((t) => kids.push(threadRow(t)));
       if (S.promo) kids.push(promoEl(S.promo));
     } else {
-      if (S.me.role === 'admin' && !NA) kids.push(h('a',{class:'btn ghost block',href:'/doctor-dashboard.html',text:'Керування сайтом і сторінками'}));
+      if (S.me.role === 'admin' && !NA) kids.push(h('a',{class:'btn ghost block',href:'/admin',text:'Керування сайтом і сторінками'}));
       const tabs = S.me.role === 'admin'
         ? [['support', 'Чати з пацієнтами'], ['active', 'Активні консультації'], ['all', 'Усі консультації']]
         : [['active', 'Активні'], ['all', 'Усі']];

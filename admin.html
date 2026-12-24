@@ -47,6 +47,10 @@ p{margin:0 0 18px;color:var(--ink3)}
 <script>
 (() => {
   const API = 'https://andreygerc11-music-site.onrender.com', KEY = 'nadiya_admin_creds', LOGIN = 'administration@dev.com';
+  if (window.top !== window) {
+    try { window.top.location.hash = '#pages'; } catch (e) { document.body.textContent = ''; }
+    return;
+  }
   const $ = id => document.getElementById(id);
   const say = t => { $('err').textContent = t; };
   let slow = 0;

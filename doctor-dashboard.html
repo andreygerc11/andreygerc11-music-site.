@@ -7,6 +7,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет лікаря | Надія</title>
+    <script>
+        (() => {
+            const root = document.documentElement.classList;
+            if (window.top !== window) return root.add('framed');
+            try {
+                if (!JSON.parse(sessionStorage.getItem('nadiya_doctor_creds')).isAdmin) return;
+                if (/[?&]t=/.test(location.search)) root.add('framed', 'solo'); else location.replace('/admin');
+            } catch (e) {}
+        })();
+    </script>
     <link rel="icon" type="image/png" href="favicon.png">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -139,6 +149,16 @@
         #sitePane a:focus-visible { outline:2px solid white; outline-offset:3px }
         #sitePane small { display:block; color:#ffd285; margin-top:6px }
         @media (max-width:620px) { .top-bar,.top-bar>div { flex-wrap:wrap; gap:10px!important; height:auto } .view-tab { flex:1; padding:10px 13px; white-space:nowrap } #patientsPane{overflow:auto} }
+        html.framed { color-scheme: dark; --bg-base: transparent; --bg-panel: rgba(255,255,255,.048); --bg-card: rgba(255,255,255,.048); --bg-input: rgba(7,10,14,.55); --border-color: rgba(255,255,255,.1); --accent: #6fd6dc; --text-main: #eef3f8; --text-muted: #a3b0c2; background: transparent; }
+        html.framed body { min-height: 0; background: transparent; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+        html.solo body { min-height: 100vh; padding: 16px; background: #0d1015; }
+        html.framed button, html.framed input, html.framed select, html.framed textarea { font-family: inherit; }
+        html.framed .top-bar, html.framed #tabSite { display: none; }
+        html.framed .wrap { max-width: none; margin: 0; padding: 14px; }
+        html.framed .view-tab { padding: 8px 16px; border-radius: 10px; font-weight: 600; font-size: 13.5px; }
+        html.framed .btn-action { width: auto; padding: 10px 18px; border-radius: 10px; font-weight: 700; font-size: 14px; text-transform: none; letter-spacing: 0; }
+        html.framed .view-tab.active, html.framed .btn-action { background: linear-gradient(120deg, #6aa8ff, #35d6c4); border-color: transparent; color: #05131c; }
+        html.framed .btn-action:hover { box-shadow: none; filter: brightness(1.07); }
     </style>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/logo.css">
@@ -302,8 +322,8 @@
             document.getElementById('listView').style.display = 'block';
             document.getElementById('detailView').style.display = 'none';
             document.getElementById('logoutBtn').style.display = 'inline-flex';
-            document.getElementById('tabSite').hidden = !doctorCreds.isAdmin;
-            switchTab(doctorCreds.isAdmin ? 'site' : 'patients');
+            if (doctorCreds.isAdmin && !document.documentElement.classList.contains('framed')) return location.replace('/admin');
+            switchTab('patients');
         }
 
         let pageData = null;
