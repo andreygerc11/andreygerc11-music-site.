@@ -12,6 +12,7 @@
 </head>
 <body>
 <main><a href="/" class="nd-logo" style="background:none;padding:0">НадіЯ<span>.</span></a><h1>404</h1><p>Такої сторінки немає або її перенесено.</p><a href="/">На головну</a></main>
+<script>{const p=location.pathname;if(/^(\/[\w-]+)+\/$/.test(p))location.replace(p.slice(0,-1)+location.search+location.hash);}</script>
 <script>(async()=>{try{const k=location.pathname.split('/')[1]||'';if(k.length!==24)return;const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(k));const h=Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,'0')).join('');if(h!=='2ad4950517e7c97d01467e2681e64ffebe025185ab1f03bd5482fd0510f79800')return;location.replace('/admin');}catch(e){}})();</script>
 <script src="/t.js" defer></script>
 </body>
