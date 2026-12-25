@@ -1,10 +1,10 @@
 {
  "_": "Нова версія: новий випуск на github.com/andreygerc11/nadiya-apps (латинські назви файлів), копія на Гугл Диск, тут — url/code/name. Застосунки самі покажуть «Оновити», бот і кнопки сайту беруть файл звідси.",
  "antijam": {
-  "code": 13,
-  "name": "3.9.9",
-  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/antijam-3.9.9/Antyhlushylka.apk",
-  "notes": "Реєстрація при першому запуску; застосунок відкривається й на телефонах без Гугл Плей"
+  "code": 15,
+  "name": "4.0.0",
+  "url": "https://github.com/andreygerc11/nadiya-apps/releases/download/antijam-4.0.0/Antyhlushylka.apk",
+  "notes": "Краще помічає повільну підміну місця. Власний пароль і «Забули пароль?», новий «Мій профіль». Після перезавантаження телефона нагадує ввімкнути захист (Pro). Ставиться поверх старої версії."
  },
  "radar": {
   "code": 198,
